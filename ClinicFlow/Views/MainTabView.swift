@@ -1,0 +1,51 @@
+import SwiftUI
+
+struct MainTabView: View {
+    @EnvironmentObject var appState: AppState
+    @StateObject private var homeVM = HomeViewModel()
+    @StateObject private var appointmentVM = AppointmentViewModel()
+    @StateObject private var queueVM = QueueViewModel()
+    @StateObject private var recordsVM = RecordsViewModel()
+    @StateObject private var profileVM = ProfileViewModel()
+    
+    var body: some View {
+        TabView(selection: $appState.selectedTab) {
+            HomeView()
+                .environmentObject(homeVM)
+                .environmentObject(appointmentVM)
+                .tabItem {
+                    Label("Home", systemImage: "house.fill")
+                }
+                .tag(0)
+            
+            AppointmentsListView()
+                .environmentObject(appointmentVM)
+                .tabItem {
+                    Label("Services", systemImage: "calendar")
+                }
+                .tag(1)
+            
+            QueueStatusView()
+                .environmentObject(queueVM)
+                .tabItem {
+                    Label("Progress", systemImage: "clock.fill")
+                }
+                .tag(2)
+            
+            ProfileView()
+                .environmentObject(profileVM)
+                .tabItem {
+                    Label("Profile", systemImage: "person.fill")
+                }
+                .tag(3)
+        }
+        .accentColor(.cfAccentLight)
+        .onAppear {
+            let tabBarAppearance = UITabBarAppearance()
+            tabBarAppearance.configureWithOpaqueBackground()
+            tabBarAppearance.backgroundColor = UIColor(Color.cfPrimary)
+            UITabBar.appearance().standardAppearance = tabBarAppearance
+            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
+        }
+    }
+}
