@@ -19,7 +19,7 @@ struct AppointmentsListView: View {
     @State private var showDirectionsFromList = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $appState.appointmentsNavigationPath) {
             ZStack {
                 LinearGradient.cfPrimaryGradient.ignoresSafeArea()
 

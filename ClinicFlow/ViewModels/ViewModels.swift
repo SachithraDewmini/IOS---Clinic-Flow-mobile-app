@@ -12,6 +12,9 @@ import Combine
 class AppState: ObservableObject {
     @Published var selectedTab: Int = 0
     @Published var showNotifications = false
+    /// Controls the NavigationStack path inside AppointmentsListView.
+    /// Set to NavigationPath() from anywhere to pop back to the appointments root.
+    @Published var appointmentsNavigationPath = NavigationPath()
 }
 
 // MARK: - Auth ViewModel

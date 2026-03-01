@@ -583,10 +583,9 @@ struct AppointmentConfirmationView: View {
                     // ── Action buttons ────────────────────────────
                     VStack(spacing: CFSpacing.md) {
 
-                        // View My Appointments → jumps to Appointments tab
+                        // View My Appointments → pops entire booking stack, then jumps to Appointments tab
                         CFPrimaryButton("View My Appointments") {
-                            // Switch tab — the NavigationStack unwinds automatically
-                            // when the tab changes because BookAppointmentView is no longer visible
+                            appState.appointmentsNavigationPath = NavigationPath()
                             appState.selectedTab = 1
                         }
 

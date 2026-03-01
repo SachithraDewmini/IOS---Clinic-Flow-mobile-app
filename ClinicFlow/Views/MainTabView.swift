@@ -26,20 +26,27 @@ struct MainTabView: View {
                 }
                 .tag(0)
             
-            AppointmentsListView()
-                .environmentObject(appointmentVM)
-                .environmentObject(appState)
-                .tabItem {
-                    Label("Services", systemImage: "calendar")
-                }
-                .tag(1)
+            // ── Services tab — needs a NavigationStack to drive the full flow ──
+            NavigationStack {
+                ServiceSelectionView()
+            }
+            .environmentObject(queueVM)
+            .environmentObject(appState)
+            .tabItem {
+                Label("Services", systemImage: "list.bullet.rectangle")
+            }
+            .tag(1)
             
-            QueueStatusView()
-                .environmentObject(queueVM)
-                .tabItem {
-                    Label("Progress", systemImage: "clock.fill")
-                }
-                .tag(2)
+            // ── Progress tab ──────────────────────────────────────────────────
+            NavigationStack {
+                QueueStatusView()
+                    .environmentObject(queueVM)
+                    .environmentObject(appState)
+            }
+            .tabItem {
+                Label("Progress", systemImage: "clock.fill")
+            }
+            .tag(2)
             
             ProfileView()
                 .environmentObject(profileVM)
