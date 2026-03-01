@@ -1,3 +1,10 @@
+//
+//  MainTabView.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 
 struct MainTabView: View {
@@ -13,6 +20,7 @@ struct MainTabView: View {
             HomeView()
                 .environmentObject(homeVM)
                 .environmentObject(appointmentVM)
+                .environmentObject(appState)
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
                 }
@@ -20,6 +28,7 @@ struct MainTabView: View {
             
             AppointmentsListView()
                 .environmentObject(appointmentVM)
+                .environmentObject(appState)
                 .tabItem {
                     Label("Services", systemImage: "calendar")
                 }

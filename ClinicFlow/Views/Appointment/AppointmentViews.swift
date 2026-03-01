@@ -1,49 +1,48 @@
+//
+//  AppointmentViews.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 
 // MARK: - Book Appointment - Date Selection
 struct BookAppointmentView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
-    @State private var selectedDate  = Date()
-    @State private var displayMonth  = Date()
-    @State private var showDoctors   = false
+    @EnvironmentObject var appState: AppState
+    @State private var selectedDate = Date()
+    @State private var displayMonth = Date()
+    @State private var showDoctors  = false
 
     var body: some View {
         ZStack {
             Color.white.ignoresSafeArea()
-
             VStack(spacing: 0) {
                 ZStack {
                     LinearGradient.cfPrimaryGradient
-                    VStack {
-                        CFNavBar(title: "Book Appointment", isDark: true, onBack: { dismiss() })
-                        Spacer()
-                    }
+                    VStack { CFNavBar(title: "Book Appointment", isDark: true, onBack: { dismiss() }); Spacer() }
                 }
                 .frame(height: 80)
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: CFSpacing.lg) {
                         Text("Date")
-                            .font(CFFont.semibold(15))
-                            .foregroundColor(Color.cfTextDark)
+                            .font(CFFont.semibold(15)).foregroundColor(Color.cfTextDark)
                             .padding(.horizontal, CFSpacing.md)
 
                         CalendarView(selectedDate: $selectedDate, displayMonth: $displayMonth)
                             .padding(.horizontal, CFSpacing.md)
 
                         HStack {
-                            Text("SELECTED DATE")
-                                .font(CFFont.medium(12))
-                                .foregroundColor(.cfTextSecondary)
+                            Text("SELECTED DATE").font(CFFont.medium(12)).foregroundColor(.cfTextSecondary)
                             Spacer()
                             Text(selectedDate.formatted(date: .long, time: .omitted))
-                                .font(CFFont.semibold(14))
-                                .foregroundColor(Color.cfTextDark)
+                                .font(CFFont.semibold(14)).foregroundColor(Color.cfTextDark)
                         }
                         .padding()
-                        .background(Color.cfInputBG)
-                        .cornerRadius(CFRadius.md)
+                        .background(Color.cfInputBG).cornerRadius(CFRadius.md)
                         .padding(.horizontal, CFSpacing.md)
                     }
                     .padding(.vertical, CFSpacing.md)
@@ -53,12 +52,13 @@ struct BookAppointmentView: View {
                     appointmentVM.selectedDate = selectedDate
                     showDoctors = true
                 }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.bottom, 48)
+                .padding(.horizontal, CFSpacing.md).padding(.bottom, 48)
             }
         }
         .navigationDestination(isPresented: $showDoctors) {
-            SelectDoctorView().environmentObject(appointmentVM)
+            SelectDoctorView()
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
         }
     }
 }
@@ -67,38 +67,27 @@ struct BookAppointmentView: View {
 struct CalendarView: View {
     @Binding var selectedDate: Date
     @Binding var displayMonth: Date
-
-    let days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    let days = ["Su","Mo","Tu","We","Th","Fr","Sa"]
 
     var body: some View {
         VStack(spacing: CFSpacing.sm) {
             HStack {
-                Button {
-                    displayMonth = Calendar.current.date(byAdding: .month, value: -1, to: displayMonth) ?? displayMonth
-                } label: {
+                Button { displayMonth = Calendar.current.date(byAdding: .month, value: -1, to: displayMonth) ?? displayMonth } label: {
                     Image(systemName: "chevron.left").foregroundColor(Color.cfTextDark)
                 }
                 Spacer()
                 Text(displayMonth.formatted(.dateTime.month(.wide).year()))
-                    .font(CFFont.semibold(16))
-                    .foregroundColor(Color.cfTextDark)
+                    .font(CFFont.semibold(16)).foregroundColor(Color.cfTextDark)
                 Spacer()
-                Button {
-                    displayMonth = Calendar.current.date(byAdding: .month, value: 1, to: displayMonth) ?? displayMonth
-                } label: {
+                Button { displayMonth = Calendar.current.date(byAdding: .month, value: 1, to: displayMonth) ?? displayMonth } label: {
                     Image(systemName: "chevron.right").foregroundColor(Color.cfTextDark)
                 }
             }
-
             HStack {
                 ForEach(days, id: \.self) { d in
-                    Text(d)
-                        .font(CFFont.medium(13))
-                        .foregroundColor(.cfTextSecondary)
-                        .frame(maxWidth: .infinity)
+                    Text(d).font(CFFont.medium(13)).foregroundColor(.cfTextSecondary).frame(maxWidth: .infinity)
                 }
             }
-
             let dates = generateDates()
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
                 ForEach(Array(dates.enumerated()), id: \.offset) { _, date in
@@ -114,26 +103,21 @@ struct CalendarView: View {
                                 .clipShape(Circle())
                                 .overlay(Circle().stroke(isToday && !isSelected ? Color.cfAccent : Color.clear, lineWidth: 1))
                         }
-                    } else {
-                        Color.clear.frame(width: 36, height: 36)
-                    }
+                    } else { Color.clear.frame(width: 36, height: 36) }
                 }
             }
         }
         .padding(CFSpacing.md)
-        .background(Color.cfInputBG)
-        .cornerRadius(CFRadius.lg)
+        .background(Color.cfInputBG).cornerRadius(CFRadius.lg)
     }
 
     private func generateDates() -> [Date?] {
         let cal = Calendar.current
-        let startOfMonth = cal.date(from: cal.dateComponents([.year, .month], from: displayMonth))!
+        let startOfMonth = cal.date(from: cal.dateComponents([.year,.month], from: displayMonth))!
         let firstWeekday = cal.component(.weekday, from: startOfMonth) - 1
         let daysInMonth  = cal.range(of: .day, in: .month, for: displayMonth)!.count
         var dates: [Date?] = Array(repeating: nil, count: firstWeekday)
-        for day in 1...daysInMonth {
-            dates.append(cal.date(byAdding: .day, value: day - 1, to: startOfMonth))
-        }
+        for day in 1...daysInMonth { dates.append(cal.date(byAdding: .day, value: day - 1, to: startOfMonth)) }
         return dates
     }
 }
@@ -142,21 +126,18 @@ struct CalendarView: View {
 struct SelectDoctorView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
-    @State private var specialty         = "All Specialties"
+    @EnvironmentObject var appState: AppState
+    @State private var specialty = "All Specialties"
     @State private var showDoctorProfile: Doctor?
-    @State private var showTimeSlots     = false
+    @State private var showTimeSlots = false
 
     var body: some View {
         ZStack {
             Color.white.ignoresSafeArea()
-
             VStack(spacing: 0) {
                 ZStack {
                     LinearGradient.cfPrimaryGradient
-                    VStack {
-                        CFNavBar(title: "Available Doctors", isDark: true, onBack: { dismiss() })
-                        Spacer()
-                    }
+                    VStack { CFNavBar(title: "Available Doctors", isDark: true, onBack: { dismiss() }); Spacer() }
                 }
                 .frame(height: 80)
 
@@ -164,20 +145,13 @@ struct SelectDoctorView: View {
                     Text("Specialty").font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
                     Spacer()
                     HStack {
-                        Text(specialty)
-                            .font(CFFont.medium(14))
-                            .foregroundColor(Color.cfTextDark)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 12))
-                            .foregroundColor(.cfTextSecondary)
+                        Text(specialty).font(CFFont.medium(14)).foregroundColor(Color.cfTextDark)
+                        Image(systemName: "chevron.down").font(.system(size: 12)).foregroundColor(.cfTextSecondary)
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.vertical, 8)
-                    .background(Color.cfInputBG)
-                    .cornerRadius(CFRadius.md)
+                    .padding(.horizontal, CFSpacing.md).padding(.vertical, 8)
+                    .background(Color.cfInputBG).cornerRadius(CFRadius.md)
                 }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.vertical, CFSpacing.md)
+                .padding(.horizontal, CFSpacing.md).padding(.vertical, CFSpacing.md)
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: CFSpacing.md) {
@@ -190,15 +164,13 @@ struct SelectDoctorView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.bottom, 32)
+                    .padding(.horizontal, CFSpacing.md).padding(.bottom, 32)
                 }
 
                 CFPrimaryButton("Continue") {
                     if appointmentVM.selectedDoctor != nil { showTimeSlots = true }
                 }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.bottom, 48)
+                .padding(.horizontal, CFSpacing.md).padding(.bottom, 48)
             }
         }
         .sheet(item: $showDoctorProfile) { doctor in
@@ -209,7 +181,9 @@ struct SelectDoctorView: View {
             }
         }
         .navigationDestination(isPresented: $showTimeSlots) {
-            TimeSlotsView().environmentObject(appointmentVM)
+            TimeSlotsView()
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
         }
     }
 }
@@ -217,43 +191,29 @@ struct SelectDoctorView: View {
 // MARK: - Doctor List Card
 struct DoctorListCard: View {
     let doctor: Doctor
-    let onTap: () -> Void
+    let onTap:  () -> Void
     let onBook: () -> Void
 
     var body: some View {
         HStack(spacing: CFSpacing.md) {
             DoctorAvatar(initials: doctor.initials, color: doctor.initialsColor, size: 50)
-
             VStack(alignment: .leading, spacing: 4) {
-                Text(doctor.name)
-                    .font(CFFont.semibold(15))
-                    .foregroundColor(Color.cfTextDark)
-                Text(doctor.specialty)
-                    .font(CFFont.regular(13))
-                    .foregroundColor(.cfTextSecondary)
+                Text(doctor.name).font(CFFont.semibold(15)).foregroundColor(Color.cfTextDark)
+                Text(doctor.specialty).font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
                 if doctor.availableToday {
                     HStack(spacing: 4) {
                         Circle().fill(Color.cfGreen).frame(width: 6, height: 6)
-                        Text("Available Today")
-                            .font(CFFont.regular(12))
-                            .foregroundColor(.cfGreen)
+                        Text("Available Today").font(CFFont.regular(12)).foregroundColor(.cfGreen)
                     }
                 } else {
-                    Text("Next available Nov 13")
-                        .font(CFFont.regular(12))
-                        .foregroundColor(.cfTextSecondary)
+                    Text("Next available Nov 13").font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
                 }
             }
-
             Spacer()
-
-            Text("Rs. \(doctor.consultationFee)")
-                .font(CFFont.semibold(14))
-                .foregroundColor(Color.cfAccent)
+            Text("Rs. \(doctor.consultationFee)").font(CFFont.semibold(14)).foregroundColor(Color.cfAccent)
         }
         .padding(CFSpacing.md)
-        .background(Color.cfInputBG)
-        .cornerRadius(CFRadius.lg)
+        .background(Color.cfInputBG).cornerRadius(CFRadius.lg)
         .onTapGesture(perform: onTap)
     }
 }
@@ -267,24 +227,17 @@ struct DoctorProfileView: View {
     var body: some View {
         ZStack {
             LinearGradient.cfPrimaryGradient.ignoresSafeArea()
-
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     CFNavBar(title: "Doctor Profile", onBack: { dismiss() })
-
                     VStack(spacing: CFSpacing.md) {
                         DoctorAvatar(initials: doctor.initials, color: doctor.initialsColor, size: 80)
-                        Text(doctor.name)
-                            .font(CFFont.bold(22))
-                            .foregroundColor(.white)
-                        Text(doctor.specialty)
-                            .font(CFFont.regular(15))
-                            .foregroundColor(.cfTextSecondary)
+                        Text(doctor.name).font(CFFont.bold(22)).foregroundColor(.white)
+                        Text(doctor.specialty).font(CFFont.regular(15)).foregroundColor(.cfTextSecondary)
                         HStack(spacing: 4) {
                             Image(systemName: "star.fill").foregroundColor(.yellow)
                             Text("\(doctor.rating, specifier: "%.1f") (\(doctor.reviewCount) reviews)")
-                                .font(CFFont.medium(14))
-                                .foregroundColor(.cfTextSecondary)
+                                .font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
                         }
                     }
                     .padding(.top, CFSpacing.md)
@@ -293,33 +246,24 @@ struct DoctorProfileView: View {
                         VStack(alignment: .leading, spacing: CFSpacing.md) {
                             Text("About").font(CFFont.semibold(16)).foregroundColor(.white)
                             Text(doctor.about).font(CFFont.regular(14)).foregroundColor(.cfTextSecondary)
-
                             Text("Qualifications").font(CFFont.semibold(16)).foregroundColor(.white)
-
                             ForEach(doctor.qualifications, id: \.self) { q in
                                 HStack(spacing: 6) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundColor(.cfGreen)
-                                        .font(.system(size: 14))
+                                    Image(systemName: "checkmark.circle.fill").foregroundColor(.cfGreen).font(.system(size: 14))
                                     Text(q).font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
                                 }
                             }
-
                             HStack {
                                 Text("Consultation Fee").font(CFFont.semibold(15)).foregroundColor(.white)
                                 Spacer()
-                                Text("Rs. \(doctor.consultationFee)")
-                                    .font(CFFont.bold(18))
-                                    .foregroundColor(.cfAccentLight)
+                                Text("Rs. \(doctor.consultationFee)").font(CFFont.bold(18)).foregroundColor(.cfAccentLight)
                             }
                         }
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.top, CFSpacing.lg)
+                    .padding(.horizontal, CFSpacing.md).padding(.top, CFSpacing.lg)
 
                     CFPrimaryButton("Book Appointment") { onBook() }
-                        .padding(.horizontal, CFSpacing.md)
-                        .padding(.vertical, CFSpacing.lg)
+                        .padding(.horizontal, CFSpacing.md).padding(.vertical, CFSpacing.lg)
                 }
             }
         }
@@ -330,14 +274,13 @@ struct DoctorProfileView: View {
 struct TimeSlotsView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
+    @EnvironmentObject var appState: AppState
     @State private var showConfirmBooking = false
-
-    let sectionTitles = ["Morning Slots", "Afternoon Slots"]
+    let sectionTitles = ["Morning Slots","Afternoon Slots"]
 
     var body: some View {
         ZStack {
             LinearGradient.cfPrimaryGradient.ignoresSafeArea()
-
             VStack(spacing: 0) {
                 CFNavBar(title: "Select Time", onBack: { dismiss() })
 
@@ -353,8 +296,7 @@ struct TimeSlotsView: View {
                             Spacer()
                         }
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.top, CFSpacing.md)
+                    .padding(.horizontal, CFSpacing.md).padding(.top, CFSpacing.md)
                 }
 
                 ScrollView(showsIndicators: false) {
@@ -362,10 +304,8 @@ struct TimeSlotsView: View {
                         ForEach(0..<appointmentVM.timeSlots.count, id: \.self) { sectionIdx in
                             VStack(alignment: .leading, spacing: CFSpacing.sm) {
                                 Text(sectionTitles[sectionIdx])
-                                    .font(CFFont.semibold(15))
-                                    .foregroundColor(.white)
+                                    .font(CFFont.semibold(15)).foregroundColor(.white)
                                     .padding(.horizontal, CFSpacing.md)
-
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
                                     ForEach(appointmentVM.timeSlots[sectionIdx]) { slot in
                                         TimeSlotButton(slot: slot) {
@@ -376,20 +316,14 @@ struct TimeSlotsView: View {
                                 .padding(.horizontal, CFSpacing.md)
                             }
                         }
-
                         if let selected = appointmentVM.selectedTimeSlot {
                             HStack {
-                                Text("Selected Time")
-                                    .font(CFFont.medium(14))
-                                    .foregroundColor(.cfTextSecondary)
+                                Text("Selected Time").font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
                                 Spacer()
-                                Text(selected.time)
-                                    .font(CFFont.semibold(15))
-                                    .foregroundColor(.cfAccentLight)
+                                Text(selected.time).font(CFFont.semibold(15)).foregroundColor(.cfAccentLight)
                             }
                             .padding(CFSpacing.md)
-                            .background(Color.cfCardBG)
-                            .cornerRadius(CFRadius.md)
+                            .background(Color.cfCardBG).cornerRadius(CFRadius.md)
                             .padding(.horizontal, CFSpacing.md)
                         }
                     }
@@ -397,12 +331,13 @@ struct TimeSlotsView: View {
                 }
 
                 CFPrimaryButton("Continue to Payment") { showConfirmBooking = true }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.bottom, 48)
+                    .padding(.horizontal, CFSpacing.md).padding(.bottom, 48)
             }
         }
         .navigationDestination(isPresented: $showConfirmBooking) {
-            ConfirmBookingView().environmentObject(appointmentVM)
+            ConfirmBookingView()
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
         }
     }
 }
@@ -411,14 +346,12 @@ struct TimeSlotsView: View {
 struct TimeSlotButton: View {
     let slot: TimeSlot
     let onTap: () -> Void
-
     var body: some View {
         Button(action: onTap) {
             Text(slot.time)
                 .font(CFFont.medium(13))
                 .foregroundColor(slot.isSelected ? .white : (slot.isAvailable ? Color.cfTextDark : Color.cfTextSecondary))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity).padding(.vertical, 10)
                 .background(slot.isSelected ? Color.cfAccent : (slot.isAvailable ? Color.cfInputBG : Color.cfInputBG.opacity(0.3)))
                 .cornerRadius(CFRadius.md)
         }
@@ -430,74 +363,57 @@ struct TimeSlotButton: View {
 struct ConfirmBookingView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
+    @EnvironmentObject var appState: AppState
     @State private var showPayment = false
 
     var body: some View {
         ZStack {
             LinearGradient.cfPrimaryGradient.ignoresSafeArea()
-
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     CFNavBar(title: "Confirm Booking", onBack: { dismiss() })
-
                     Text("Appointment Summary")
-                        .font(CFFont.semibold(15))
-                        .foregroundColor(.cfTextSecondary)
+                        .font(CFFont.semibold(15)).foregroundColor(.cfTextSecondary)
                         .padding(.top, CFSpacing.md)
 
                     if let doctor = appointmentVM.selectedDoctor {
                         CFCard {
                             VStack(alignment: .leading, spacing: CFSpacing.md) {
-                                Text("Doctor Details")
-                                    .font(CFFont.semibold(15))
-                                    .foregroundColor(.white)
-
+                                Text("Doctor Details").font(CFFont.semibold(15)).foregroundColor(.white)
                                 HStack(spacing: CFSpacing.md) {
-                                    DoctorAvatar(initials: doctor.initials,
-                                                 color: doctor.initialsColor, size: 48)
+                                    DoctorAvatar(initials: doctor.initials, color: doctor.initialsColor, size: 48)
                                     VStack(alignment: .leading) {
-                                        Text(doctor.name)
-                                            .font(CFFont.semibold(15))
-                                            .foregroundColor(.white)
-                                        Text(doctor.specialty)
-                                            .font(CFFont.regular(13))
-                                            .foregroundColor(.cfTextSecondary)
+                                        Text(doctor.name).font(CFFont.semibold(15)).foregroundColor(.white)
+                                        Text(doctor.specialty).font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
                                     }
                                 }
-
                                 Divider().background(Color.cfDivider)
-
                                 Text("Date & Time").font(CFFont.semibold(15)).foregroundColor(.white)
-                                InfoRow(label: "Date",
-                                        value: appointmentVM.selectedDate.formatted(date: .long, time: .omitted))
+                                InfoRow(label: "Date", value: appointmentVM.selectedDate.formatted(date: .long, time: .omitted))
                                 if let slot = appointmentVM.selectedTimeSlot {
                                     InfoRow(label: "Time", value: slot.time)
                                 }
-
                                 Divider().background(Color.cfDivider)
-
                                 Text("Payment Details").font(CFFont.semibold(15)).foregroundColor(.white)
                                 InfoRow(label: "Consultation Fee", value: "Rs. \(doctor.consultationFee)")
                                 InfoRow(label: "Service Charge",   value: "Rs. \(doctor.serviceCharge)")
-
                                 Divider().background(Color.cfDivider)
-
                                 InfoRow(label: "Total", value: "Rs. \(doctor.totalFee)",
                                         labelColor: .white, valueColor: .cfAccentLight)
                             }
                         }
-                        .padding(.horizontal, CFSpacing.md)
-                        .padding(.top, CFSpacing.md)
+                        .padding(.horizontal, CFSpacing.md).padding(.top, CFSpacing.md)
                     }
 
                     CFPrimaryButton("Proceed to Payment") { showPayment = true }
-                        .padding(.horizontal, CFSpacing.md)
-                        .padding(.vertical, CFSpacing.lg)
+                        .padding(.horizontal, CFSpacing.md).padding(.vertical, CFSpacing.lg)
                 }
             }
         }
         .navigationDestination(isPresented: $showPayment) {
-            PaymentView().environmentObject(appointmentVM)
+            PaymentView()
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
         }
     }
 }
@@ -506,22 +422,18 @@ struct ConfirmBookingView: View {
 struct PaymentView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
-    @State private var selectedPayment = "Credit/Debit Card"
+    @EnvironmentObject var appState: AppState
+    @State private var selectedPayment  = "Credit/Debit Card"
     @State private var showConfirmation = false
-
-    let paymentMethods = ["Credit/Debit Card", "Mobile Wallet", "Bank Transfer", "Pay at Clinic"]
+    let paymentMethods = ["Credit/Debit Card","Mobile Wallet","Bank Transfer","Pay at Clinic"]
 
     var body: some View {
         ZStack {
             Color.white.ignoresSafeArea()
-
             VStack(spacing: 0) {
                 ZStack {
                     LinearGradient.cfPrimaryGradient
-                    VStack {
-                        CFNavBar(title: "Payment", isDark: true, onBack: { dismiss() })
-                        Spacer()
-                    }
+                    VStack { CFNavBar(title: "Payment", isDark: true, onBack: { dismiss() }); Spacer() }
                 }
                 .frame(height: 80)
 
@@ -534,39 +446,27 @@ struct PaymentView: View {
                                 InfoRow(label: "Service Charge",   value: "Rs. \(doctor.serviceCharge)",
                                         labelColor: .cfTextSecondary, valueColor: Color.cfTextDark)
                                 Divider()
-                                InfoRow(label: "Total",            value: "Rs. \(doctor.totalFee)",
+                                InfoRow(label: "Total", value: "Rs. \(doctor.totalFee)",
                                         labelColor: Color.cfTextDark, valueColor: Color.cfAccent)
                             }
-                            .padding()
-                            .background(Color.cfInputBG)
-                            .cornerRadius(CFRadius.lg)
+                            .padding().background(Color.cfInputBG).cornerRadius(CFRadius.lg)
                         }
-
                         Text("Payment Method")
-                            .font(CFFont.semibold(16))
-                            .foregroundColor(Color.cfTextDark)
+                            .font(CFFont.semibold(16)).foregroundColor(Color.cfTextDark)
                             .frame(maxWidth: .infinity, alignment: .leading)
-
                         ForEach(paymentMethods, id: \.self) { method in
                             HStack {
-                                Image(systemName: paymentIcon(method))
-                                    .foregroundColor(Color.cfAccent)
-                                    .frame(width: 24)
-                                Text(method)
-                                    .font(CFFont.medium(15))
-                                    .foregroundColor(Color.cfTextDark)
+                                Image(systemName: paymentIcon(method)).foregroundColor(Color.cfAccent).frame(width: 24)
+                                Text(method).font(CFFont.medium(15)).foregroundColor(Color.cfTextDark)
                                 Spacer()
                                 Image(systemName: selectedPayment == method ? "checkmark.circle.fill" : "circle")
                                     .foregroundColor(selectedPayment == method ? Color.cfAccent : .cfTextSecondary)
                             }
-                            .padding()
-                            .background(Color.cfInputBG)
-                            .cornerRadius(CFRadius.md)
+                            .padding().background(Color.cfInputBG).cornerRadius(CFRadius.md)
                             .onTapGesture { selectedPayment = method }
                         }
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.vertical, CFSpacing.md)
+                    .padding(.horizontal, CFSpacing.md).padding(.vertical, CFSpacing.md)
                 }
 
                 if let doctor = appointmentVM.selectedDoctor {
@@ -574,13 +474,14 @@ struct PaymentView: View {
                         appointmentVM.confirmBooking()
                         showConfirmation = true
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.bottom, 48)
+                    .padding(.horizontal, CFSpacing.md).padding(.bottom, 48)
                 }
             }
         }
         .navigationDestination(isPresented: $showConfirmation) {
-            AppointmentConfirmationView().environmentObject(appointmentVM)
+            AppointmentConfirmationView()
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
         }
     }
 
@@ -597,6 +498,9 @@ struct PaymentView: View {
 // MARK: - Appointment Confirmation
 struct AppointmentConfirmationView: View {
     @EnvironmentObject var appointmentVM: AppointmentViewModel
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var showDirections = false
 
     var body: some View {
         ZStack {
@@ -606,35 +510,41 @@ struct AppointmentConfirmationView: View {
                 VStack(spacing: CFSpacing.lg) {
                     Spacer().frame(height: 60)
 
+                    // ── Success icon ──────────────────────────────
                     ZStack {
-                        Circle().fill(Color.cfAccent.opacity(0.2)).frame(width: 120, height: 120)
+                        Circle().fill(Color.cfAccent.opacity(0.12)).frame(width: 140, height: 140)
+                        Circle().fill(Color.cfAccent.opacity(0.22)).frame(width: 105, height: 105)
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.cfAccentLight)
+                            .font(.system(size: 64)).foregroundColor(.cfAccentLight)
                     }
 
-                    Text("Appointed Confirmed!")
-                        .font(CFFont.bold(24))
-                        .foregroundColor(.white)
+                    // ── Heading ───────────────────────────────────
+                    VStack(spacing: 6) {
+                        Text("Appointment Confirmed!")
+                            .font(CFFont.bold(24)).foregroundColor(.white)
+                        Text("Your appointment has been booked successfully.")
+                            .font(CFFont.regular(14)).foregroundColor(.cfTextSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, CFSpacing.lg)
+                    }
 
-                    Text("Your Appointment has been booked")
-                        .font(CFFont.regular(15))
-                        .foregroundColor(.cfTextSecondary)
-
+                    // ── Appointment detail card ───────────────────
                     if let doctor = appointmentVM.selectedDoctor {
                         CFCard {
                             VStack(alignment: .leading, spacing: CFSpacing.md) {
                                 Text("Appointment Details")
-                                    .font(CFFont.semibold(16))
-                                    .foregroundColor(.white)
+                                    .font(CFFont.semibold(16)).foregroundColor(.white)
 
-                                HStack {
+                                // Doctor row
+                                HStack(spacing: CFSpacing.sm) {
                                     DoctorAvatar(initials: doctor.initials,
-                                                 color: doctor.initialsColor, size: 44)
-                                    VStack(alignment: .leading) {
-                                        Text(doctor.name).font(CFFont.semibold(14)).foregroundColor(.white)
+                                                 color: doctor.initialsColor, size: 48)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(doctor.name).font(CFFont.semibold(15)).foregroundColor(.white)
                                         Text(doctor.specialty).font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
                                     }
+                                    Spacer()
+                                    StatusBadge(text: "Confirmed", color: .cfGreen)
                                 }
 
                                 Divider().background(Color.cfDivider)
@@ -642,36 +552,80 @@ struct AppointmentConfirmationView: View {
                                 InfoRow(label: "Date",
                                         value: appointmentVM.selectedDate.formatted(date: .long, time: .omitted))
                                 if let slot = appointmentVM.selectedTimeSlot {
-                                    InfoRow(label: "Time", value: slot.time)
+                                    InfoRow(label: "Time",  value: slot.time)
                                 }
-                                InfoRow(label: "Token",   value: "A42")
-                                InfoRow(label: "Payment", value: "Paid", valueColor: .cfGreen)
+                                InfoRow(label: "Token Number", value: "A42")
+                                InfoRow(label: "Location",     value: "Room 203 - General OPD")
+
+                                Divider().background(Color.cfDivider)
+
+                                InfoRow(label: "Consultation Fee", value: "Rs. \(doctor.consultationFee)")
+                                InfoRow(label: "Service Charge",   value: "Rs. \(doctor.serviceCharge)")
+                                InfoRow(label: "Total Paid",
+                                        value: "Rs. \(doctor.totalFee)", valueColor: .cfGreen)
                             }
                         }
                         .padding(.horizontal, CFSpacing.md)
                     }
 
-                    ZStack {
-                        RoundedRectangle(cornerRadius: CFRadius.md)
-                            .fill(Color.white)
-                            .frame(width: 100, height: 100)
-                        Image(systemName: "qrcode")
-                            .font(.system(size: 60))
-                            .foregroundColor(Color.cfTextDark)
+                    // ── QR code ───────────────────────────────────
+                    VStack(spacing: CFSpacing.sm) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: CFRadius.md)
+                                .fill(Color.white).frame(width: 110, height: 110)
+                            Image(systemName: "qrcode")
+                                .font(.system(size: 70)).foregroundColor(Color.cfTextDark)
+                        }
+                        Text("Show this QR code at check-in")
+                            .font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
                     }
 
-                    Text("QR Code for Check In")
-                        .font(CFFont.regular(13))
-                        .foregroundColor(.cfTextSecondary)
-
+                    // ── Action buttons ────────────────────────────
                     VStack(spacing: CFSpacing.md) {
-                        CFPrimaryButton("Add to Calendar") {}
-                        CFPrimaryButton("Get Directions", style: .outline) {}
+
+                        // View My Appointments → jumps to Appointments tab
+                        CFPrimaryButton("View My Appointments") {
+                            // Switch tab — the NavigationStack unwinds automatically
+                            // when the tab changes because BookAppointmentView is no longer visible
+                            appState.selectedTab = 1
+                        }
+
+                        // Get Directions → navigates to directions screen
+                        Button { showDirections = true } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "map.fill").font(.system(size: 15))
+                                Text("Get Directions").font(CFFont.semibold(16))
+                            }
+                            .foregroundColor(Color.cfAccentLight)
+                            .frame(maxWidth: .infinity).frame(height: 52)
+                            .background(Color.cfAccent.opacity(0.15))
+                            .cornerRadius(CFRadius.pill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CFRadius.pill)
+                                    .stroke(Color.cfAccentLight, lineWidth: 1.5)
+                            )
+                        }
+
+                        // Add to Calendar
+                        Button {} label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "calendar.badge.plus")
+                                Text("Add to Calendar")
+                            }
+                            .font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
+                        }
                     }
                     .padding(.horizontal, CFSpacing.md)
                     .padding(.bottom, 48)
                 }
             }
+        }
+        .navigationDestination(isPresented: $showDirections) {
+            AppointmentDirectionsView(
+                destination:     "Room 203 - General OPD",
+                doctorName:      appointmentVM.selectedDoctor?.name ?? "",
+                appointmentTime: appointmentVM.selectedTimeSlot?.time ?? ""
+            )
         }
     }
 }

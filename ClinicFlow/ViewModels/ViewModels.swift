@@ -1,3 +1,10 @@
+//
+//  ViewModels.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 import Combine
 
@@ -96,9 +103,107 @@ class AppointmentViewModel: ObservableObject {
     
     private func loadAppointments() {
         appointments = [
-            Appointment(doctor: SampleData.doctors[1], date: Date().addingTimeInterval(-86400 * 3), time: "10:00 AM", location: "Room 203", room: "203", tokenNumber: "A42", status: .upcoming, paymentStatus: .paid, consultationFee: 1500, serviceCharge: 100),
-            Appointment(doctor: SampleData.doctors[2], date: Date().addingTimeInterval(86400 * 4), time: "10:30 AM", location: "Room 215", room: "215", tokenNumber: "A43", status: .upcoming, paymentStatus: .pending, consultationFee: 2000, serviceCharge: 100),
-            Appointment(doctor: SampleData.doctors[0], date: Date().addingTimeInterval(86400 * 8), time: "11:00 AM", location: "Room 203", room: "203", tokenNumber: "A50", status: .upcoming, paymentStatus: .pending, consultationFee: 1500, serviceCharge: 100),
+            // ── Upcoming ────────────────────────────────────────────────
+            Appointment(
+                doctor: SampleData.doctors[1],
+                date: Date().addingTimeInterval(86400 * 2),
+                time: "10:00 AM",
+                location: "Room 203 - General OPD",
+                room: "203",
+                tokenNumber: "A42",
+                status: .upcoming,
+                paymentStatus: .paid,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
+            Appointment(
+                doctor: SampleData.doctors[2],
+                date: Date().addingTimeInterval(86400 * 5),
+                time: "10:30 AM",
+                location: "Room 215 - Pediatrics",
+                room: "215",
+                tokenNumber: "A43",
+                status: .upcoming,
+                paymentStatus: .pending,
+                consultationFee: 2000,
+                serviceCharge: 100
+            ),
+            Appointment(
+                doctor: SampleData.doctors[0],
+                date: Date().addingTimeInterval(86400 * 9),
+                time: "11:00 AM",
+                location: "Room 203 - Cardiology",
+                room: "203",
+                tokenNumber: "A50",
+                status: .upcoming,
+                paymentStatus: .pending,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
+
+            // ── Past ────────────────────────────────────────────────────
+            Appointment(
+                doctor: SampleData.doctors[0],
+                date: Date().addingTimeInterval(-86400 * 7),
+                time: "09:00 AM",
+                location: "Room 101 - Cardiology",
+                room: "101",
+                tokenNumber: "A30",
+                status: .past,
+                paymentStatus: .paid,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
+            Appointment(
+                doctor: SampleData.doctors[1],
+                date: Date().addingTimeInterval(-86400 * 14),
+                time: "02:00 PM",
+                location: "Room 203 - General OPD",
+                room: "203",
+                tokenNumber: "B12",
+                status: .past,
+                paymentStatus: .paid,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
+            Appointment(
+                doctor: SampleData.doctors[2],
+                date: Date().addingTimeInterval(-86400 * 30),
+                time: "11:30 AM",
+                location: "Room 215 - Pediatrics",
+                room: "215",
+                tokenNumber: "C08",
+                status: .past,
+                paymentStatus: .paid,
+                consultationFee: 2000,
+                serviceCharge: 100
+            ),
+
+            // ── Cancelled ───────────────────────────────────────────────
+            Appointment(
+                doctor: SampleData.doctors[1],
+                date: Date().addingTimeInterval(-86400 * 3),
+                time: "03:00 PM",
+                location: "Room 203 - General OPD",
+                room: "203",
+                tokenNumber: "A38",
+                status: .cancelled,
+                paymentStatus: .refunded,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
+            Appointment(
+                doctor: SampleData.doctors[0],
+                date: Date().addingTimeInterval(-86400 * 10),
+                time: "10:00 AM",
+                location: "Room 101 - Cardiology",
+                room: "101",
+                tokenNumber: "A22",
+                status: .cancelled,
+                paymentStatus: .pending,
+                consultationFee: 1500,
+                serviceCharge: 100
+            ),
         ]
     }
     
@@ -142,9 +247,15 @@ class AppointmentViewModel: ObservableObject {
         isBookingConfirmed = true
     }
     
+    /// Marks an appointment as cancelled and triggers a SwiftUI update.
     func cancelAppointment(_ appointment: Appointment) {
-        if let idx = appointments.firstIndex(where: { $0.id == appointment.id }) {
-            appointments[idx].status = .cancelled
+        // Replace the whole array so @Published fires reliably for struct mutation
+        appointments = appointments.map { appt in
+            guard appt.id == appointment.id else { return appt }
+            var updated = appt
+            updated.status = .cancelled
+            updated.paymentStatus = updated.paymentStatus == .paid ? .refunded : .pending
+            return updated
         }
     }
 }

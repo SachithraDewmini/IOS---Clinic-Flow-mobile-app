@@ -1,3 +1,10 @@
+//
+//  QueueViews.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 
 // MARK: - Token Generated View
