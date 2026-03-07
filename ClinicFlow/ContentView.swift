@@ -1,24 +1,16 @@
-//
-//  ContentView.swift
-//  ClinicFlow
-//
-//  Created by COBSCCOMP242P-057 on 2026-02-28.
-//
-
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject var authVM: AuthViewModel
+    
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        Group {
+            if authVM.isAuthenticated {
+                MainTabView()
+            } else {
+                WelcomeView()
+            }
         }
-        .padding()
+        .animation(.easeInOut, value: authVM.isAuthenticated)
     }
-}
-
-#Preview {
-    ContentView()
 }
