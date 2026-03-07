@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import EventKit
 
 // MARK: - Book Appointment - Date Selection
 struct BookAppointmentView: View {
@@ -501,6 +502,7 @@ struct AppointmentConfirmationView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
     @State private var showDirections = false
+    @State private var showCalendar   = false
 
     var body: some View {
         ZStack {
@@ -606,7 +608,7 @@ struct AppointmentConfirmationView: View {
                         }
 
                         // Add to Calendar
-                        Button {} label: {
+                        Button { showCalendar = true } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "calendar.badge.plus")
                                 Text("Add to Calendar")
@@ -625,6 +627,365 @@ struct AppointmentConfirmationView: View {
                 doctorName:      appointmentVM.selectedDoctor?.name ?? "",
                 appointmentTime: appointmentVM.selectedTimeSlot?.time ?? ""
             )
+        }
+        .sheet(isPresented: $showCalendar) {
+            CalendarAppointmentsSheet(
+                appointments:      appointmentVM.appointments,
+                newAppointment:    appointmentVM.appointments.last
+            )
+            .environmentObject(appointmentVM)
+        }
+    }
+}
+
+// MARK: - Calendar Appointments Sheet
+
+struct CalendarAppointmentsSheet: View {
+    @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appointmentVM: AppointmentViewModel
+
+    let appointments: [Appointment]
+    let newAppointment: Appointment?
+
+    @State private var selectedMonth: Date = Date()
+    @State private var addedToDevice = false
+    @State private var permissionDenied = false
+    @State private var showSuccessBanner = false
+
+    private var upcomingAppointments: [Appointment] {
+        appointments.filter { $0.status == .upcoming }
+            .sorted { $0.date < $1.date }
+    }
+
+    // Dates that have an upcoming appointment
+    private var appointmentDates: Set<String> {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        return Set(upcomingAppointments.map { fmt.string(from: $0.date) })
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // ── Header ─────────────────────────────────────
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 32, height: 32)
+                            .background(Color.cfDivider)
+                            .clipShape(Circle())
+                    }
+                    Spacer()
+                    Text("My Appointment Calendar")
+                        .font(CFFont.bold(17))
+                        .foregroundColor(.white)
+                    Spacer()
+                    // balance the X button
+                    Color.clear.frame(width: 32, height: 32)
+                }
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.top, CFSpacing.lg)
+                .padding(.bottom, CFSpacing.md)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: CFSpacing.lg) {
+
+                        // ── Month calendar ──────────────────────
+                        CFCard {
+                            VStack(spacing: CFSpacing.md) {
+                                // Month navigator
+                                HStack {
+                                    Button {
+                                        selectedMonth = Calendar.current.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
+                                    } label: {
+                                        Image(systemName: "chevron.left")
+                                            .foregroundColor(.white)
+                                            .frame(width: 32, height: 32)
+                                            .background(Color.cfDivider)
+                                            .clipShape(Circle())
+                                    }
+                                    Spacer()
+                                    Text(selectedMonth.formatted(.dateTime.month(.wide).year()))
+                                        .font(CFFont.bold(18))
+                                        .foregroundColor(.white)
+                                    Spacer()
+                                    Button {
+                                        selectedMonth = Calendar.current.date(byAdding: .month, value: 1, to: selectedMonth) ?? selectedMonth
+                                    } label: {
+                                        Image(systemName: "chevron.right")
+                                            .foregroundColor(.white)
+                                            .frame(width: 32, height: 32)
+                                            .background(Color.cfDivider)
+                                            .clipShape(Circle())
+                                    }
+                                }
+
+                                // Day headers
+                                HStack {
+                                    ForEach(["Su","Mo","Tu","We","Th","Fr","Sa"], id: \.self) { d in
+                                        Text(d)
+                                            .font(CFFont.medium(12))
+                                            .foregroundColor(.cfTextSecondary)
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                }
+
+                                // Calendar grid
+                                let dates = generateMonthDates(for: selectedMonth)
+                                let fmt = DateFormatter()
+                                let _ = { fmt.dateFormat = "yyyy-MM-dd" }()
+
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
+                                    ForEach(Array(dates.enumerated()), id: \.offset) { _, date in
+                                        if let date = date {
+                                            let key       = fmt.string(from: date)
+                                            let hasAppt   = appointmentDates.contains(key)
+                                            let isToday   = Calendar.current.isDateInToday(date)
+                                            let isNewAppt = newAppointment.map {
+                                                Calendar.current.isDate($0.date, inSameDayAs: date)
+                                            } ?? false
+
+                                            ZStack {
+                                                Circle()
+                                                    .fill(isNewAppt  ? Color.cfGreen :
+                                                          hasAppt    ? Color.cfAccent :
+                                                          isToday    ? Color.cfDivider :
+                                                                       Color.clear)
+                                                    .frame(width: 34, height: 34)
+
+                                                if isToday && !hasAppt && !isNewAppt {
+                                                    Circle()
+                                                        .stroke(Color.cfAccentLight, lineWidth: 1.5)
+                                                        .frame(width: 34, height: 34)
+                                                }
+
+                                                Text("\(Calendar.current.component(.day, from: date))")
+                                                    .font(CFFont.medium(13))
+                                                    .foregroundColor(hasAppt || isNewAppt || isToday ? .white : .cfTextSecondary)
+                                            }
+                                        } else {
+                                            Color.clear.frame(width: 34, height: 34)
+                                        }
+                                    }
+                                }
+
+                                // Legend
+                                HStack(spacing: CFSpacing.lg) {
+                                    LegendDot(color: .cfGreen,       label: "New appointment")
+                                    LegendDot(color: .cfAccent,      label: "Upcoming")
+                                    LegendDot(color: .cfDivider,     label: "Today")
+                                }
+                                .padding(.top, 4)
+                            }
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+
+                        // ── Upcoming appointments list ───────────
+                        VStack(alignment: .leading, spacing: CFSpacing.sm) {
+                            Text("UPCOMING APPOINTMENTS")
+                                .font(CFFont.semibold(12))
+                                .foregroundColor(.cfTextSecondary)
+                                .padding(.horizontal, CFSpacing.md)
+
+                            if upcomingAppointments.isEmpty {
+                                CFCard {
+                                    EmptyStateView(
+                                        icon: "calendar.badge.exclamationmark",
+                                        title: "No Upcoming Appointments",
+                                        message: "Book an appointment to see it here"
+                                    )
+                                }
+                                .padding(.horizontal, CFSpacing.md)
+                            } else {
+                                ForEach(upcomingAppointments) { appt in
+                                    CalendarAppointmentRow(
+                                        appointment: appt,
+                                        isNew: newAppointment?.id == appt.id
+                                    )
+                                    .padding(.horizontal, CFSpacing.md)
+                                }
+                            }
+                        }
+
+                        // ── Add to device calendar button ────────
+                        VStack(spacing: CFSpacing.sm) {
+                            if addedToDevice {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.cfGreen)
+                                    Text("Added to your device calendar!")
+                                        .font(CFFont.medium(14))
+                                        .foregroundColor(.cfGreen)
+                                }
+                                .padding(.vertical, 12)
+                            } else if permissionDenied {
+                                Text("Calendar access denied. Please enable it in Settings.")
+                                    .font(CFFont.regular(13))
+                                    .foregroundColor(.cfOrange)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, CFSpacing.lg)
+                            } else {
+                                CFPrimaryButton("Add to Device Calendar") {
+                                    addNewAppointmentToDeviceCalendar()
+                                }
+                                .padding(.horizontal, CFSpacing.md)
+                            }
+                        }
+                        .padding(.bottom, 48)
+                    }
+                    .padding(.top, CFSpacing.sm)
+                }
+            }
+
+            // ── Success banner ──────────────────────────────────
+            if showSuccessBanner {
+                VStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: "calendar.badge.checkmark")
+                            .foregroundColor(.white)
+                        Text("Appointment added to calendar")
+                            .font(CFFont.semibold(14))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.vertical, CFSpacing.sm)
+                    .background(Color.cfGreen)
+                    .cornerRadius(CFRadius.pill)
+                    .shadow(color: Color.cfGreen.opacity(0.4), radius: 8)
+                    .padding(.top, 60)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .animation(.spring(), value: showSuccessBanner)
+            }
+        }
+    }
+
+    // MARK: Helpers
+
+    private func generateMonthDates(for month: Date) -> [Date?] {
+        let cal = Calendar.current
+        let startOfMonth = cal.date(from: cal.dateComponents([.year, .month], from: month))!
+        let firstWeekday = cal.component(.weekday, from: startOfMonth) - 1
+        let daysInMonth  = cal.range(of: .day, in: .month, for: month)!.count
+        var dates: [Date?] = Array(repeating: nil, count: firstWeekday)
+        for day in 1...daysInMonth {
+            dates.append(cal.date(byAdding: .day, value: day - 1, to: startOfMonth))
+        }
+        return dates
+    }
+
+    private func addNewAppointmentToDeviceCalendar() {
+        guard let appt = newAppointment else { return }
+        let store = EKEventStore()
+
+        store.requestFullAccessToEvents { granted, _ in
+            DispatchQueue.main.async {
+                guard granted else { permissionDenied = true; return }
+
+                let event       = EKEvent(eventStore: store)
+                event.title     = "Appointment – \(appt.doctor.name)"
+                event.notes     = "\(appt.doctor.specialty)\nToken: \(appt.tokenNumber)\n\(appt.location)"
+                event.calendar  = store.defaultCalendarForNewEvents
+
+                // Parse time string e.g. "10:00 AM"
+                let fmt = DateFormatter()
+                fmt.dateFormat = "h:mm a"
+                let timeDate = fmt.date(from: appt.time)
+
+                var startComps = Calendar.current.dateComponents([.year, .month, .day], from: appt.date)
+                if let t = timeDate {
+                    let tc = Calendar.current.dateComponents([.hour, .minute], from: t)
+                    startComps.hour   = tc.hour
+                    startComps.minute = tc.minute
+                }
+                event.startDate = Calendar.current.date(from: startComps) ?? appt.date
+                event.endDate   = event.startDate.addingTimeInterval(3600) // 1 hr slot
+
+                do {
+                    try store.save(event, span: .thisEvent)
+                    addedToDevice = true
+                    showSuccessBanner = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        showSuccessBanner = false
+                    }
+                } catch {
+                    permissionDenied = true
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Calendar Appointment Row
+struct CalendarAppointmentRow: View {
+    let appointment: Appointment
+    let isNew: Bool
+
+    var body: some View {
+        CFCard {
+            HStack(spacing: CFSpacing.md) {
+                // Date bubble
+                VStack(spacing: 2) {
+                    Text(appointment.date.formatted(.dateTime.month(.abbreviated)))
+                        .font(CFFont.medium(11))
+                        .foregroundColor(isNew ? .cfGreen : .cfAccentLight)
+                    Text(appointment.date.formatted(.dateTime.day()))
+                        .font(CFFont.bold(22))
+                        .foregroundColor(.white)
+                    Text(appointment.date.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(CFFont.medium(11))
+                        .foregroundColor(.cfTextSecondary)
+                }
+                .frame(width: 48)
+                .padding(.vertical, CFSpacing.sm)
+                .background((isNew ? Color.cfGreen : Color.cfAccent).opacity(0.15))
+                .cornerRadius(CFRadius.md)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(appointment.doctor.name)
+                            .font(CFFont.semibold(15))
+                            .foregroundColor(.white)
+                        if isNew {
+                            Text("NEW")
+                                .font(CFFont.semibold(10))
+                                .foregroundColor(.cfGreen)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.cfGreen.opacity(0.15))
+                                .cornerRadius(CFRadius.pill)
+                        }
+                    }
+                    Text(appointment.doctor.specialty)
+                        .font(CFFont.regular(13))
+                        .foregroundColor(.cfTextSecondary)
+                    HStack(spacing: CFSpacing.md) {
+                        Label(appointment.time, systemImage: "clock")
+                        Label(appointment.location, systemImage: "mappin")
+                    }
+                    .font(CFFont.regular(12))
+                    .foregroundColor(.cfTextSecondary)
+                    .lineLimit(1)
+                }
+
+                Spacer()
+            }
+        }
+    }
+}
+
+// MARK: - Legend Dot
+struct LegendDot: View {
+    let color: Color
+    let label: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 10, height: 10)
+            Text(label).font(CFFont.regular(11)).foregroundColor(.cfTextSecondary)
         }
     }
 }

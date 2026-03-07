@@ -91,7 +91,7 @@ struct ProfileView: View {
                     }
                 }
             }
-            .navigationDestination(isPresented: $showEditProfile)   { EditProfileView().environmentObject(profileVM)  }
+            .navigationDestination(isPresented: $showEditProfile)   { EditProfileView().environmentObject(profileVM).environmentObject(authVM)  }
             .navigationDestination(isPresented: $showFamilyMembers) { FamilyMembersView().environmentObject(profileVM) }
             .navigationDestination(isPresented: $showSettings)      { SettingsView().environmentObject(profileVM)     }
             .navigationDestination(isPresented: $showHelpSupport)   { HelpSupportView()                              }
@@ -127,6 +127,7 @@ struct ProfileMenuItem: View {
 struct EditProfileView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var profileVM: ProfileViewModel
+    @EnvironmentObject var authVM: AuthViewModel
     @State private var fullName      = ""
     @State private var email         = ""
     @State private var phone         = ""
@@ -153,9 +154,21 @@ struct EditProfileView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: CFSpacing.md) {
-                        Text("1C15A7")
-                            .font(CFFont.bold(18))
-                            .foregroundColor(Color.cfTextDark)
+                        // Avatar
+                        ZStack {
+                            Circle()
+                                .fill(LinearGradient.cfAccentGradient)
+                                .frame(width: 72, height: 72)
+                            Text(authVM.currentUser.fullName
+                                    .split(separator: " ")
+                                    .prefix(2)
+                                    .compactMap { $0.first.map(String.init) }
+                                    .joined())
+                                .font(CFFont.bold(26))
+                                .foregroundColor(.white)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CFSpacing.sm)
 
                         CFTextField(placeholder: "Full Name",    text: $fullName)
                         CFTextField(placeholder: "Email",        text: $email, keyboardType: .emailAddress)
@@ -184,6 +197,13 @@ struct EditProfileView: View {
                 }
 
                 CFPrimaryButton("Save Changes") {
+                    authVM.currentUser.fullName = fullName
+                    authVM.currentUser.email    = email
+                    authVM.currentUser.phone    = phone
+                    authVM.currentUser.dateOfBirth = dob
+                    authVM.currentUser.bloodGroup  = bloodGroup
+                    authVM.currentUser.emergencyContactName  = emergencyName
+                    authVM.currentUser.emergencyContactPhone = emergencyPhone
                     profileVM.saveChanges()
                     dismiss()
                 }
@@ -192,10 +212,13 @@ struct EditProfileView: View {
             }
         }
         .onAppear {
-            fullName    = profileVM.user.fullName
-            email       = profileVM.user.email
-            phone       = profileVM.user.phone
-            bloodGroup  = profileVM.user.bloodGroup
+            fullName    = authVM.currentUser.fullName
+            email       = authVM.currentUser.email
+            phone       = authVM.currentUser.phone
+            dob         = authVM.currentUser.dateOfBirth
+            bloodGroup  = authVM.currentUser.bloodGroup
+            emergencyName  = authVM.currentUser.emergencyContactName
+            emergencyPhone = authVM.currentUser.emergencyContactPhone
         }
     }
 }

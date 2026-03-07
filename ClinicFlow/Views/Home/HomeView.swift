@@ -13,6 +13,7 @@ struct HomeView: View {
     @EnvironmentObject var appointmentVM: AppointmentViewModel
     @EnvironmentObject var appState: AppState
     @State private var showNotifications  = false
+    @State private var showAppointments   = false
     @State private var showMedicleRecords = false
     @State private var showClinicMap      = false
     @State private var showServiceSelect  = false
@@ -78,7 +79,7 @@ struct HomeView: View {
                                 .padding(.horizontal, CFSpacing.md)
 
                             HStack(spacing: CFSpacing.md) {
-                                QuickActionButton(icon: "calendar",    title: "Appointments") { appState.selectedTab = 1 }
+                                QuickActionButton(icon: "calendar",    title: "Appointments") { showAppointments = true }
                                 QuickActionButton(icon: "folder.fill", title: "Records")      { showMedicleRecords = true }
                                 QuickActionButton(icon: "map.fill",    title: "Clinic Maps")  { showClinicMap = true }
                             }
@@ -113,6 +114,7 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showNotifications) { NotificationsView() }
+            .navigationDestination(isPresented: $showAppointments)   { AppointmentsListView().environmentObject(appointmentVM).environmentObject(appState) }
             .navigationDestination(isPresented: $showMedicleRecords) { MedicleRecordsView() }
             .navigationDestination(isPresented: $showClinicMap)      { ClinicMapView()      }
             .navigationDestination(isPresented: $showServiceSelect)  { ServiceSelectionView() }

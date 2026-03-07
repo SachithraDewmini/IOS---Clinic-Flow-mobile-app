@@ -9,6 +9,7 @@ import SwiftUI
 
 struct MainTabView: View {
     @EnvironmentObject var appState: AppState
+    @EnvironmentObject var authVM: AuthViewModel
     @StateObject private var homeVM = HomeViewModel()
     @StateObject private var appointmentVM = AppointmentViewModel()
     @StateObject private var queueVM = QueueViewModel()
@@ -17,6 +18,8 @@ struct MainTabView: View {
     
     var body: some View {
         TabView(selection: $appState.selectedTab) {
+            
+            // ── Tab 0: Home ───────────────────────────────────────────────────
             HomeView()
                 .environmentObject(homeVM)
                 .environmentObject(appointmentVM)
@@ -26,18 +29,19 @@ struct MainTabView: View {
                 }
                 .tag(0)
             
-            // ── Services tab — needs a NavigationStack to drive the full flow ──
+            // ── Tab 1: Services ───────────────────────────────────────────────
             NavigationStack {
                 ServiceSelectionView()
             }
             .environmentObject(queueVM)
             .environmentObject(appState)
+            .environmentObject(authVM)
             .tabItem {
                 Label("Services", systemImage: "list.bullet.rectangle")
             }
             .tag(1)
             
-            // ── Progress tab ──────────────────────────────────────────────────
+            // ── Tab 2: Progress ───────────────────────────────────────────────
             NavigationStack {
                 QueueStatusView()
                     .environmentObject(queueVM)
@@ -48,8 +52,10 @@ struct MainTabView: View {
             }
             .tag(2)
             
+            // ── Tab 3: Profile ────────────────────────────────────────────────
             ProfileView()
                 .environmentObject(profileVM)
+                .environmentObject(authVM)
                 .tabItem {
                     Label("Profile", systemImage: "person.fill")
                 }

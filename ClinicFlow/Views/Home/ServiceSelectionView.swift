@@ -10,6 +10,8 @@ import SwiftUI
 // MARK: - Service Selection View
 struct ServiceSelectionView: View {
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appState: AppState
+    @EnvironmentObject var authVM: AuthViewModel
     @State private var searchText    = ""
     @State private var selectedService: ClinicService?
     @State private var showCheckIn   = false
@@ -73,6 +75,8 @@ struct ServiceSelectionView: View {
         }
         .navigationDestination(isPresented: $showCheckIn) {
             CheckInTypeView(service: selectedService ?? services[0])
+                .environmentObject(appState)
+                .environmentObject(authVM)
         }
     }
 }
@@ -165,6 +169,7 @@ struct ServiceCategorySection: View {
 struct CheckInTypeView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appState: AppState
+    @EnvironmentObject var authVM: AuthViewModel
     let service: ClinicService
     @State private var selectedType: CheckInType = .walking
     @State private var showPatientInfo = false
@@ -215,7 +220,9 @@ struct CheckInTypeView: View {
             }
         }
         .navigationDestination(isPresented: $showPatientInfo) {
-            PatientInfoView()
+            PatientInfoView(serviceName: service.name, checkInType: selectedType)
+                .environmentObject(appState)
+                .environmentObject(authVM)
         }
     }
 }
@@ -286,13 +293,17 @@ struct CheckInTypeCard: View {
 struct PatientInfoView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appState: AppState
-    @State private var fullName  = ""
-    @State private var phone     = ""
-    @State private var nic       = ""
-    @State private var dob       = ""
-    @State private var serviceType = "General OPD"
-    @State private var complaint = ""
-    @State private var showTokenGenerated = false
+    @EnvironmentObject var authVM: AuthViewModel
+
+    let serviceName: String
+    let checkInType: CheckInTypeView.CheckInType
+
+    @State private var fullName    = ""
+    @State private var phone       = ""
+    @State private var nic         = ""
+    @State private var dob         = ""
+    @State private var complaint   = ""
+    @State private var showConfirm = false
 
     var body: some View {
         ZStack {
@@ -309,62 +320,248 @@ struct PatientInfoView: View {
                 .frame(height: 80)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: CFSpacing.md) {
-                        CFTextField(placeholder: "Full Name",     text: $fullName)
-                        CFTextField(placeholder: "Phone Number",  text: $phone, keyboardType: .phonePad)
-                        CFTextField(placeholder: "NIC / Passport",text: $nic)
-                        CFTextField(placeholder: "mm/dd/yyyy",    text: $dob)
+                    VStack(spacing: CFSpacing.lg) {
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Service Type")
+                        // ── Auto-filled notice ─────────────────────
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.cfGreen)
+                                .font(.system(size: 15))
+                            Text("Details auto-filled from your profile")
                                 .font(CFFont.medium(13))
-                                .foregroundColor(.cfTextSecondary)
-                            HStack {
-                                Text(serviceType)
-                                    .font(CFFont.regular(15))
-                                    .foregroundColor(Color.cfTextDark)
-                                Spacer()
-                                Image(systemName: "chevron.down")
-                                    .foregroundColor(.cfTextSecondary)
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(height: 50)
-                            .background(Color.cfInputBG)
-                            .cornerRadius(CFRadius.md)
+                                .foregroundColor(.cfGreen)
+                            Spacer()
                         }
+                        .padding(.horizontal, CFSpacing.md)
+                        .padding(.vertical, 10)
+                        .background(Color.cfGreen.opacity(0.08))
+                        .cornerRadius(CFRadius.md)
+                        .padding(.horizontal, CFSpacing.md)
+                        .padding(.top, CFSpacing.md)
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Chief Complaint (Optional)")
-                                .font(CFFont.medium(13))
-                                .foregroundColor(.cfTextSecondary)
-                            TextField("Brief description of your symptoms...",
-                                      text: $complaint, axis: .vertical)
-                                .font(CFFont.regular(15))
-                                .lineLimit(3...5)
-                                .padding(16)
+                        // ── Fields ─────────────────────────────────
+                        VStack(spacing: CFSpacing.md) {
+                            CFTextField(placeholder: "Full Name",      text: $fullName)
+                            CFTextField(placeholder: "Phone Number",   text: $phone, keyboardType: .phonePad)
+                            CFTextField(placeholder: "NIC / Passport", text: $nic)
+                            CFTextField(placeholder: "Date of Birth",  text: $dob)
+
+                            // Service Type (read-only, pre-filled)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Service Type")
+                                    .font(CFFont.medium(13))
+                                    .foregroundColor(.cfTextSecondary)
+                                HStack {
+                                    Image(systemName: "staroflife.fill")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(.cfAccent)
+                                    Text(serviceName)
+                                        .font(CFFont.regular(15))
+                                        .foregroundColor(Color.cfTextDark)
+                                    Spacer()
+                                    StatusBadge(text: checkInType == .walking ? "Walk-in" : "Appointment", color: .cfAccent)
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(height: 50)
                                 .background(Color.cfInputBG)
                                 .cornerRadius(CFRadius.md)
+                            }
+
+                            // Chief Complaint
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Chief Complaint (Optional)")
+                                    .font(CFFont.medium(13))
+                                    .foregroundColor(.cfTextSecondary)
+                                TextField("Brief description of your symptoms...",
+                                          text: $complaint, axis: .vertical)
+                                    .font(CFFont.regular(15))
+                                    .foregroundColor(Color.cfTextDark)
+                                    .lineLimit(3...5)
+                                    .padding(16)
+                                    .background(Color.cfInputBG)
+                                    .cornerRadius(CFRadius.md)
+                            }
                         }
+                        .padding(.horizontal, CFSpacing.md)
                     }
-                    .padding(CFSpacing.md)
+                    .padding(.bottom, CFSpacing.xl)
                 }
 
-                CFPrimaryButton("Get Queue Token") {
-                    showTokenGenerated = true
+                CFPrimaryButton("Confirm & Get Token") { showConfirm = true }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.bottom, 48)
+                    .padding(.top, CFSpacing.md)
+            }
+        }
+        .onAppear { prefillFromProfile() }
+        .navigationDestination(isPresented: $showConfirm) {
+            PatientConfirmationView(
+                fullName:    fullName,
+                phone:       phone,
+                nic:         nic,
+                dob:         dob,
+                serviceName: serviceName,
+                checkInType: checkInType == .walking ? "Walk-in Queue" : "Appointment Queue",
+                complaint:   complaint
+            )
+            .environmentObject(appState)
+        }
+    }
+
+    private func prefillFromProfile() {
+        let u = authVM.currentUser
+        fullName = u.fullName
+        phone    = u.phone
+        nic      = u.nicPassport
+        dob      = u.dateOfBirth
+    }
+}
+
+// MARK: - Patient Confirmation View
+struct PatientConfirmationView: View {
+    @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appState: AppState
+
+    let fullName:    String
+    let phone:       String
+    let nic:         String
+    let dob:         String
+    let serviceName: String
+    let checkInType: String
+    let complaint:   String
+
+    @State private var showTokenGenerated = false
+
+    var checkInTime: String {
+        let f = DateFormatter(); f.timeStyle = .short
+        return f.string(from: Date())
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                CFNavBar(title: "Confirm Details", onBack: { dismiss() })
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: CFSpacing.md) {
+
+                        // ── Header icon ────────────────────────────
+                        VStack(spacing: CFSpacing.sm) {
+                            ZStack {
+                                Circle().fill(Color.cfAccent.opacity(0.15)).frame(width: 80, height: 80)
+                                Image(systemName: "person.text.rectangle.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundColor(.cfAccentLight)
+                            }
+                            Text("Please confirm your details")
+                                .font(CFFont.semibold(15))
+                                .foregroundColor(.cfTextSecondary)
+                        }
+                        .padding(.top, CFSpacing.lg)
+
+                        // ── Patient details card ───────────────────
+                        CFCard {
+                            VStack(alignment: .leading, spacing: CFSpacing.md) {
+                                HStack {
+                                    Image(systemName: "person.circle.fill")
+                                        .font(.system(size: 18))
+                                        .foregroundColor(.cfAccentLight)
+                                    Text("Patient Information")
+                                        .font(CFFont.semibold(16))
+                                        .foregroundColor(.white)
+                                }
+
+                                Divider().background(Color.cfDivider)
+
+                                ConfirmRow(icon: "person.fill",       label: "Full Name",   value: fullName)
+                                ConfirmRow(icon: "phone.fill",        label: "Phone",       value: phone)
+                                ConfirmRow(icon: "creditcard.fill",   label: "NIC/Passport",value: nic.isEmpty ? "—" : nic)
+                                ConfirmRow(icon: "calendar",          label: "Date of Birth",value: dob.isEmpty ? "—" : dob)
+                            }
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+
+                        // ── Service details card ───────────────────
+                        CFCard {
+                            VStack(alignment: .leading, spacing: CFSpacing.md) {
+                                HStack {
+                                    Image(systemName: "staroflife.fill")
+                                        .font(.system(size: 18))
+                                        .foregroundColor(.cfTeal)
+                                    Text("Service Information")
+                                        .font(CFFont.semibold(16))
+                                        .foregroundColor(.white)
+                                }
+
+                                Divider().background(Color.cfDivider)
+
+                                ConfirmRow(icon: "list.bullet.rectangle", label: "Service",    value: serviceName)
+                                ConfirmRow(icon: "figure.walk",           label: "Queue Type", value: checkInType)
+                                ConfirmRow(icon: "clock.fill",            label: "Check-in",   value: checkInTime)
+
+                                if !complaint.isEmpty {
+                                    Divider().background(Color.cfDivider)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Chief Complaint")
+                                            .font(CFFont.medium(13))
+                                            .foregroundColor(.cfTextSecondary)
+                                        Text(complaint)
+                                            .font(CFFont.regular(14))
+                                            .foregroundColor(.white)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+                        .padding(.bottom, CFSpacing.lg)
+                    }
+                }
+
+                // ── Buttons ────────────────────────────────────
+                VStack(spacing: CFSpacing.md) {
+                    CFPrimaryButton("Get Queue Token") {
+                        showTokenGenerated = true
+                    }
+                    CFPrimaryButton("Edit Details", style: .outline) {
+                        dismiss()
+                    }
                 }
                 .padding(.horizontal, CFSpacing.md)
                 .padding(.bottom, 48)
-                .padding(.top, CFSpacing.md)
             }
         }
         .navigationDestination(isPresented: $showTokenGenerated) {
             QueueTokenGeneratedView(
-                serviceName: serviceType,
-                checkInTime: {
-                    let f = DateFormatter(); f.timeStyle = .short
-                    return f.string(from: Date())
-                }()
+                serviceName: serviceName,
+                checkInTime: checkInTime
             )
+            .environmentObject(appState)
+        }
+    }
+}
+
+// MARK: - Confirm Row
+struct ConfirmRow: View {
+    let icon:  String
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack(spacing: CFSpacing.md) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(.cfAccentLight)
+                .frame(width: 20)
+            Text(label)
+                .font(CFFont.regular(14))
+                .foregroundColor(.cfTextSecondary)
+            Spacer()
+            Text(value)
+                .font(CFFont.medium(14))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.trailing)
         }
     }
 }

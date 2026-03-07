@@ -17,6 +17,7 @@ struct AppointmentsListView: View {
     @State private var appointmentToCancel: Appointment?
     @State private var directionsAppointment: Appointment?
     @State private var showDirectionsFromList = false
+    @State private var showCalendar           = false
 
     var body: some View {
         NavigationStack(path: $appState.appointmentsNavigationPath) {
@@ -29,6 +30,15 @@ struct AppointmentsListView: View {
                             .font(CFFont.bold(22))
                             .foregroundColor(.white)
                         Spacer()
+                        Button { showCalendar = true } label: {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.cfAccent)
+                                .clipShape(Circle())
+                                .shadow(color: Color.cfAccent.opacity(0.4), radius: 6)
+                        }
                     }
                     .padding(.horizontal, CFSpacing.md)
                     .padding(.top, 60)
@@ -121,6 +131,13 @@ struct AppointmentsListView: View {
                 BookAppointmentView()
                     .environmentObject(appointmentVM)
                     .environmentObject(appState)
+            }
+            .sheet(isPresented: $showCalendar) {
+                CalendarAppointmentsSheet(
+                    appointments:   appointmentVM.appointments,
+                    newAppointment: nil
+                )
+                .environmentObject(appointmentVM)
             }
             .navigationDestination(isPresented: $showDirectionsFromList) {
                 if let appt = directionsAppointment {

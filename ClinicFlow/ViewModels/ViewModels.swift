@@ -15,6 +15,8 @@ class AppState: ObservableObject {
     /// Controls the NavigationStack path inside AppointmentsListView.
     /// Set to NavigationPath() from anywhere to pop back to the appointments root.
     @Published var appointmentsNavigationPath = NavigationPath()
+    /// Set to true to dismiss the entire booking flow back to AppointmentsListView root.
+    @Published var dismissBookingFlow: Bool = false
 }
 
 // MARK: - Auth ViewModel
