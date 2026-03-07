@@ -1,67 +1,63 @@
-//
-//  MainTabView.swift
-//  ClinicFlow
-//
-//  Created by COBSCCOMP242P-057 on 2026-03-01.
-//
-
 import SwiftUI
 
 struct MainTabView: View {
     @EnvironmentObject var appState: AppState
-    @StateObject private var homeVM = HomeViewModel()
+    @StateObject private var homeVM        = HomeViewModel()
     @StateObject private var appointmentVM = AppointmentViewModel()
-    @StateObject private var queueVM = QueueViewModel()
-    @StateObject private var recordsVM = RecordsViewModel()
-    @StateObject private var profileVM = ProfileViewModel()
-    
+    @StateObject private var recordsVM     = RecordsViewModel()
+    @StateObject private var profileVM     = ProfileViewModel()
+
     var body: some View {
         TabView(selection: $appState.selectedTab) {
+
             HomeView()
                 .environmentObject(homeVM)
                 .environmentObject(appointmentVM)
-                .environmentObject(appState)
-                .tabItem {
-                    Label("Home", systemImage: "house.fill")
-                }
+                .tabItem { Label("Home",     systemImage: "house.fill") }
                 .tag(0)
-            
-            // ── Services tab — needs a NavigationStack to drive the full flow ──
+
+            AppointmentsListView()
+                .environmentObject(appointmentVM)
+                .tabItem { Label("Services", systemImage: "calendar") }
+                .tag(1)
+
+            // ── Progress tab → Visit Progress tracking screen ─────
             NavigationStack {
-                ServiceSelectionView()
+                VisitProgressView(isTabRoot: true)
             }
-            .environmentObject(queueVM)
-            .environmentObject(appState)
-            .tabItem {
-                Label("Services", systemImage: "list.bullet.rectangle")
-            }
-            .tag(1)
-            
-            // ── Progress tab ──────────────────────────────────────────────────
-            NavigationStack {
-                QueueStatusView()
-                    .environmentObject(queueVM)
-                    .environmentObject(appState)
-            }
-            .tabItem {
-                Label("Progress", systemImage: "clock.fill")
-            }
+            .tabItem { Label("Progress", systemImage: "clock.fill") }
             .tag(2)
-            
+
             ProfileView()
                 .environmentObject(profileVM)
-                .tabItem {
-                    Label("Profile", systemImage: "person.fill")
-                }
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
+                .tabItem { Label("Profile",  systemImage: "person.fill") }
                 .tag(3)
         }
         .accentColor(.cfAccentLight)
         .onAppear {
-            let tabBarAppearance = UITabBarAppearance()
-            tabBarAppearance.configureWithOpaqueBackground()
-            tabBarAppearance.backgroundColor = UIColor(Color.cfPrimary)
-            UITabBar.appearance().standardAppearance = tabBarAppearance
-            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
+            let appearance = UITabBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(Color.cfPrimary)
+            UITabBar.appearance().standardAppearance   = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
+    }
+}
+
+// MARK: - PatientProgressView alias (kept for any references elsewhere)
+typealias PatientProgressView = VisitProgressView
+
+// MARK: - Token Stat (used by QueueStatusView)
+struct TokenStatView: View {
+    let value: String
+    let label: String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(CFFont.bold(20)).foregroundColor(.white)
+            Text(label).font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

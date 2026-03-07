@@ -214,6 +214,7 @@ struct VisitStep: Identifiable {
     var time: String?
     var status: StepStatus
     var detail: String?
+    var icon: String = "circle.fill"
 }
 
 enum StepStatus {
@@ -278,12 +279,12 @@ struct SampleData {
     ]
     
     static let visitSteps = [
-        VisitStep(title: "Check-in Complete", time: "6:19 AM", status: .completed),
-        VisitStep(title: "Registration", time: "9:15 AM", status: .completed),
-        VisitStep(title: "Consultation", time: nil, status: .inProgress, detail: "In Progress..."),
-        VisitStep(title: "Laboratory Test", time: nil, status: .pending),
-        VisitStep(title: "Pharmacy", time: nil, status: .pending),
-        VisitStep(title: "Payment & Checkout", time: nil, status: .pending),
+        VisitStep(title: "Check-in Complete",  time: "9:18 AM", status: .completed,  icon: "checkmark.circle.fill"),
+        VisitStep(title: "Registration",       time: "9:18 AM", status: .completed,  icon: "person.text.rectangle.fill"),
+        VisitStep(title: "Consultation",       time: "9:18 AM", status: .inProgress, detail: "In Progress....", icon: "stethoscope"),
+        VisitStep(title: "Laboratory Test",    time: nil,       status: .pending,    icon: "flask.fill"),
+        VisitStep(title: "Pharmacy",           time: nil,       status: .pending,    icon: "pills.fill"),
+        VisitStep(title: "Payment & Checkout", time: nil,       status: .pending,    icon: "creditcard.fill"),
     ]
     
     static let medicalHistory = [

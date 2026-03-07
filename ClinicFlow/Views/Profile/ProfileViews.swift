@@ -1,16 +1,11 @@
-//
-//  ProfileViews.swift
-//  ClinicFlow
-//
-//  Created by COBSCCOMP242P-057 on 2026-03-01.
-//
-
 import SwiftUI
 
 // MARK: - Profile View
 struct ProfileView: View {
-    @EnvironmentObject var authVM: AuthViewModel
-    @EnvironmentObject var profileVM: ProfileViewModel
+    @EnvironmentObject var authVM:         AuthViewModel
+    @EnvironmentObject var profileVM:      ProfileViewModel
+    @EnvironmentObject var appointmentVM:  AppointmentViewModel
+    @EnvironmentObject var appState:       AppState
     @State private var showEditProfile   = false
     @State private var showFamilyMembers = false
     @State private var showSettings      = false
@@ -65,10 +60,10 @@ struct ProfileView: View {
                         .padding(.top, CFSpacing.lg)
 
                         VStack(spacing: 1) {
-                            ProfileMenuItem(icon: "person.2.fill",       title: "Family Members") { showFamilyMembers = true }
-                            ProfileMenuItem(icon: "gearshape.fill",      title: "Settings")       { showSettings      = true }
-                            ProfileMenuItem(icon: "questionmark.circle.fill", title: "Help & Support") { showHelpSupport = true }
-                            ProfileMenuItem(icon: "doc.text.fill",       title: "Terms & Privacy") {}
+                            ProfileMenuItem(icon: "person.2.fill",           title: "Family Members")  { showFamilyMembers = true }
+                            ProfileMenuItem(icon: "gearshape.fill",          title: "Settings")        { showSettings      = true }
+                            ProfileMenuItem(icon: "questionmark.circle.fill",title: "Help & Support")  { showHelpSupport   = true }
+                            ProfileMenuItem(icon: "doc.text.fill",           title: "Terms & Privacy") {}
                         }
                         .background(Color.cfCardBG)
                         .cornerRadius(CFRadius.lg)
@@ -91,14 +86,20 @@ struct ProfileView: View {
                     }
                 }
             }
-            .navigationDestination(isPresented: $showEditProfile)   { EditProfileView().environmentObject(profileVM)  }
-            .navigationDestination(isPresented: $showFamilyMembers) { FamilyMembersView().environmentObject(profileVM) }
-            .navigationDestination(isPresented: $showSettings)      { SettingsView().environmentObject(profileVM)     }
-            .navigationDestination(isPresented: $showHelpSupport)   { HelpSupportView()                              }
+            .navigationDestination(isPresented: $showEditProfile)   { EditProfileView().environmentObject(profileVM)   }
+            .navigationDestination(isPresented: $showFamilyMembers) {
+                FamilyMembersView()
+                    .environmentObject(profileVM)
+                    .environmentObject(appointmentVM)
+                    .environmentObject(appState)
+            }
+            .navigationDestination(isPresented: $showSettings)      { SettingsView().environmentObject(profileVM)      }
+            .navigationDestination(isPresented: $showHelpSupport)   { HelpSupportView()                                }
         }
     }
 }
 
+// MARK: - Profile Menu Item
 struct ProfileMenuItem: View {
     let icon: String
     let title: String
@@ -127,11 +128,11 @@ struct ProfileMenuItem: View {
 struct EditProfileView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var profileVM: ProfileViewModel
-    @State private var fullName      = ""
-    @State private var email         = ""
-    @State private var phone         = ""
-    @State private var dob           = ""
-    @State private var bloodGroup    = "O+"
+    @State private var fullName       = ""
+    @State private var email          = ""
+    @State private var phone          = ""
+    @State private var dob            = ""
+    @State private var bloodGroup     = "O+"
     @State private var emergencyName  = ""
     @State private var emergencyPhone = ""
 
@@ -153,10 +154,6 @@ struct EditProfileView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: CFSpacing.md) {
-                        Text("1C15A7")
-                            .font(CFFont.bold(18))
-                            .foregroundColor(Color.cfTextDark)
-
                         CFTextField(placeholder: "Full Name",    text: $fullName)
                         CFTextField(placeholder: "Email",        text: $email, keyboardType: .emailAddress)
                         CFTextField(placeholder: "Phone Number", text: $phone, keyboardType: .phonePad)
@@ -192,77 +189,703 @@ struct EditProfileView: View {
             }
         }
         .onAppear {
-            fullName    = profileVM.user.fullName
-            email       = profileVM.user.email
-            phone       = profileVM.user.phone
-            bloodGroup  = profileVM.user.bloodGroup
+            fullName   = profileVM.user.fullName
+            email      = profileVM.user.email
+            phone      = profileVM.user.phone
+            bloodGroup = profileVM.user.bloodGroup
         }
     }
 }
 
-// MARK: - Family Members View
+// MARK: ═══════════════════════════════════════════════════
+// MARK: - FAMILY MEMBERS VIEW  (Modernised)
+// MARK: ═══════════════════════════════════════════════════
 struct FamilyMembersView: View {
     @Environment(\.dismiss) var dismiss
-    @EnvironmentObject var profileVM: ProfileViewModel
+    @EnvironmentObject var profileVM:     ProfileViewModel
+    @EnvironmentObject var appointmentVM: AppointmentViewModel
+    @EnvironmentObject var appState:      AppState
+
+    @State private var selectedMember: FamilyMember? = nil
+    @State private var showDetail   = false
+    @State private var showAddSheet = false
+    @State private var rowsVisible  = false
 
     var body: some View {
         ZStack {
-            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+            // Background
+            LinearGradient(
+                colors: [Color(hex: "#0C0E2B"), Color(hex: "#0A1628"), Color(hex: "#101C38")],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            // Ambient orb
+            Circle()
+                .fill(RadialGradient(
+                    colors: [Color.cfAccent.opacity(0.20), Color.clear],
+                    center: .center, startRadius: 0, endRadius: 180))
+                .frame(width: 360, height: 360)
+                .offset(x: 100, y: -200)
+                .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                CFNavBar(title: "Family Members", onBack: { dismiss() })
+
+                // ── Header ─────────────────────────────────────────
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color.white.opacity(0.10))
+                            .clipShape(Circle())
+                    }
+                    Spacer()
+                    VStack(spacing: 2) {
+                        Text("Family Members")
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                        Text("\(profileVM.familyMembers.count) member\(profileVM.familyMembers.count == 1 ? "" : "s")")
+                            .font(CFFont.regular(12))
+                            .foregroundColor(Color(hex: "#7A95C2"))
+                    }
+                    Spacer()
+                    // Add button
+                    Button { showAddSheet = true } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color.cfAccent)
+                            .clipShape(Circle())
+                            .shadow(color: Color.cfAccent.opacity(0.45), radius: 8, y: 3)
+                    }
+                }
+                .padding(.horizontal, CFSpacing.lg)
+                .padding(.top, 60)
+                .padding(.bottom, CFSpacing.lg)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: CFSpacing.md) {
-                        ForEach(profileVM.familyMembers) { member in
-                            CFCard {
-                                HStack {
-                                    ZStack {
-                                        Circle().fill(Color.cfAccent.opacity(0.2)).frame(width: 44, height: 44)
-                                        Text(String(member.name.prefix(1)))
-                                            .font(CFFont.bold(18))
-                                            .foregroundColor(.cfAccentLight)
-                                    }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(member.name)
-                                            .font(CFFont.semibold(15))
-                                            .foregroundColor(.white)
-                                        Text("\(member.relation) · \(member.age) years")
-                                            .font(CFFont.regular(13))
-                                            .foregroundColor(.cfTextSecondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundColor(.cfTextSecondary)
+                    VStack(spacing: 12) {
+
+                        // ── Existing members ───────────────────────
+                        ForEach(profileVM.familyMembers.indices, id: \.self) { idx in
+                            let member = profileVM.familyMembers[idx]
+                            FamilyMemberCard(member: member) {
+                                selectedMember = member
+                                showDetail     = true
+                            }
+                            .opacity(rowsVisible ? 1 : 0)
+                            .offset(x: rowsVisible ? 0 : 30)
+                            .animation(
+                                .spring(response: 0.5, dampingFraction: 0.78)
+                                    .delay(Double(idx) * 0.08),
+                                value: rowsVisible
+                            )
+                        }
+
+                        // ── Add new card ───────────────────────────
+                        Button { showAddSheet = true } label: {
+                            HStack(spacing: 16) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.cfAccent.opacity(0.15))
+                                        .frame(width: 50, height: 50)
+                                    Image(systemName: "person.badge.plus")
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundColor(Color.cfAccentLight)
                                 }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Add Family Member")
+                                        .font(CFFont.semibold(15))
+                                        .foregroundColor(.white)
+                                    Text("Book appointments for your family")
+                                        .font(CFFont.regular(12))
+                                        .foregroundColor(Color(hex: "#7A95C2"))
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.right.circle.fill")
+                                    .font(.system(size: 22))
+                                    .foregroundColor(Color.cfAccent.opacity(0.6))
+                            }
+                            .padding(CFSpacing.md)
+                            .background(
+                                RoundedRectangle(cornerRadius: CFRadius.lg)
+                                    .fill(Color.white.opacity(0.05))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: CFRadius.lg)
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.cfAccent.opacity(0.4), Color.cfAccentLight.opacity(0.15)],
+                                                    startPoint: .topLeading, endPoint: .bottomTrailing),
+                                                lineWidth: 1.2
+                                            )
+                                    )
+                            )
+                        }
+                        .opacity(rowsVisible ? 1 : 0)
+                        .offset(y: rowsVisible ? 0 : 20)
+                        .animation(
+                            .spring(response: 0.55, dampingFraction: 0.8)
+                                .delay(Double(profileVM.familyMembers.count) * 0.08 + 0.05),
+                            value: rowsVisible
+                        )
+
+                        Spacer().frame(height: 40)
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                }
+            }
+        }
+        .navigationBarHidden(true)
+        .onAppear { rowsVisible = true }
+        // ── Detail sheet ──────────────────────────────────────────
+        .sheet(isPresented: $showDetail) {
+            if let member = selectedMember {
+                FamilyMemberDetailSheet(
+                    member: member,
+                    onDelete: {
+                        profileVM.familyMembers.removeAll { $0.id == member.id }
+                        showDetail = false
+                    }
+                )
+                .environmentObject(appointmentVM)
+                .environmentObject(appState)
+            }
+        }
+        // ── Add sheet ─────────────────────────────────────────────
+        .sheet(isPresented: $showAddSheet) {
+            AddFamilyMemberSheet { newMember in
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.78)) {
+                    profileVM.addFamilyMember(newMember)
+                }
+                showAddSheet = false
+            }
+        }
+    }
+}
+
+// MARK: - Family Member Card
+private struct FamilyMemberCard: View {
+    let member: FamilyMember
+    let onTap: () -> Void
+
+    // Generate consistent color from name
+    private var avatarColor: Color {
+        let colors: [Color] = [.cfAccent, .cfTeal, Color(hex: "#8B5CF6"),
+                                Color(hex: "#F59E0B"), Color(hex: "#EF4444"), Color(hex: "#10B981")]
+        let idx = abs(member.name.hashValue) % colors.count
+        return colors[idx]
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 14) {
+                // Avatar
+                ZStack {
+                    Circle()
+                        .fill(avatarColor.opacity(0.18))
+                        .frame(width: 50, height: 50)
+                    Text(String(member.name.prefix(1)).uppercased())
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundColor(avatarColor)
+                }
+
+                // Info
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(member.name)
+                        .font(CFFont.semibold(15))
+                        .foregroundColor(.white)
+                    HStack(spacing: 6) {
+                        Text(member.relation)
+                            .font(CFFont.regular(12))
+                            .foregroundColor(Color(hex: "#7A95C2"))
+                        Circle()
+                            .fill(Color(hex: "#7A95C2"))
+                            .frame(width: 3, height: 3)
+                        Text("\(member.age) years")
+                            .font(CFFont.regular(12))
+                            .foregroundColor(Color(hex: "#7A95C2"))
+                    }
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color(hex: "#4A6080"))
+            }
+            .padding(.horizontal, CFSpacing.md)
+            .padding(.vertical, CFSpacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: CFRadius.lg)
+                    .fill(Color.white.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CFRadius.lg)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: ═══════════════════════════════════════════════════
+// MARK: - FAMILY MEMBER DETAIL SHEET
+// MARK: ═══════════════════════════════════════════════════
+struct FamilyMemberDetailSheet: View {
+    @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appointmentVM: AppointmentViewModel
+    @EnvironmentObject var appState:      AppState
+
+    let member: FamilyMember
+    let onDelete: () -> Void
+
+    @State private var showDeleteConfirm  = false
+    @State private var showBooking        = false
+
+    private var avatarColor: Color {
+        let colors: [Color] = [.cfAccent, .cfTeal, Color(hex: "#8B5CF6"),
+                                Color(hex: "#F59E0B"), Color(hex: "#EF4444"), Color(hex: "#10B981")]
+        return colors[abs(member.name.hashValue) % colors.count]
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(hex: "#0C0E2B"), Color(hex: "#0A1628")],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
+            // Ambient orb behind avatar
+            Circle()
+                .fill(RadialGradient(
+                    colors: [avatarColor.opacity(0.20), Color.clear],
+                    center: .center, startRadius: 0, endRadius: 100))
+                .frame(width: 200, height: 200)
+                .offset(y: -180)
+
+            VStack(spacing: 0) {
+                // Handle bar
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.white.opacity(0.15))
+                    .frame(width: 40, height: 4)
+                    .padding(.top, CFSpacing.md)
+
+                // Title row
+                HStack {
+                    Spacer()
+                    Text("Member Details")
+                        .font(CFFont.semibold(16))
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(Color.white.opacity(0.5))
+                            .frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Circle())
+                    }
+                }
+                .padding(.horizontal, CFSpacing.lg)
+                .padding(.top, CFSpacing.md)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: CFSpacing.lg) {
+
+                        // ── Avatar ─────────────────────────────────
+                        VStack(spacing: 12) {
+                            ZStack {
+                                Circle()
+                                    .fill(avatarColor.opacity(0.18))
+                                    .frame(width: 90, height: 90)
+                                Circle()
+                                    .stroke(avatarColor.opacity(0.35), lineWidth: 2)
+                                    .frame(width: 90, height: 90)
+                                Text(String(member.name.prefix(1)).uppercased())
+                                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                                    .foregroundColor(avatarColor)
+                            }
+                            .padding(.top, CFSpacing.lg)
+
+                            Text(member.name)
+                                .font(.system(size: 22, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
+
+                            HStack(spacing: 8) {
+                                DetailPill(icon: "person.fill",       text: member.relation, color: avatarColor)
+                                DetailPill(icon: "birthday.cake.fill", text: "\(member.age) yrs", color: .cfTeal)
                             }
                         }
 
-                        Button {} label: {
-                            VStack(spacing: CFSpacing.md) {
-                                Image(systemName: "person.badge.plus")
-                                    .font(.system(size: 36))
-                                    .foregroundColor(.cfAccentLight)
-                                Text("Add Family Members")
-                                    .font(CFFont.semibold(16))
-                                    .foregroundColor(.white)
-                                Text("Book Appointments for your family members")
-                                    .font(CFFont.regular(13))
-                                    .foregroundColor(.cfTextSecondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(CFSpacing.xl)
-                            .background(Color.cfCardBG)
-                            .cornerRadius(CFRadius.lg)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: CFRadius.lg)
-                                    .stroke(Color.cfDivider, lineWidth: 1)
-                            )
+                        // ── Info card ──────────────────────────────
+                        VStack(spacing: 0) {
+                            FMDetailRow(icon: "person.text.rectangle.fill",
+                                        label: "Full Name",    value: member.name)
+                            Divider().background(Color.white.opacity(0.07))
+                            FMDetailRow(icon: "heart.fill",
+                                        label: "Relationship", value: member.relation)
+                            Divider().background(Color.white.opacity(0.07))
+                            FMDetailRow(icon: "calendar",
+                                        label: "Age",          value: "\(member.age) years old")
                         }
+                        .background(
+                            RoundedRectangle(cornerRadius: CFRadius.lg)
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CFRadius.lg)
+                                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                                )
+                        )
+                        .padding(.horizontal, CFSpacing.md)
+
+                        // ── Actions ────────────────────────────────
+                        VStack(spacing: 10) {
+
+                            // ── BOOK APPOINTMENT ───────────────────
+                            Button {
+                                // Reset VM state so booking starts fresh
+                                appointmentVM.selectedDoctor   = nil
+                                appointmentVM.selectedDate     = Date()
+                                appointmentVM.selectedTimeSlot = nil
+                                appointmentVM.generateTimeSlots()
+                                // Store who we're booking for (picked up in BookAppointmentView header)
+                                appointmentVM.bookingForName = member.name
+                                showBooking = true
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "calendar.badge.plus")
+                                        .font(.system(size: 16, weight: .semibold))
+                                    Text("Book Appointment")
+                                        .font(CFFont.semibold(15))
+                                }
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 52)
+                                .background(LinearGradient(
+                                    colors: [Color(hex: "#2D5BE3"), Color(hex: "#4B7BFF")],
+                                    startPoint: .leading, endPoint: .trailing))
+                                .cornerRadius(CFRadius.pill)
+                                .shadow(color: Color.cfAccent.opacity(0.4), radius: 12, y: 4)
+                            }
+
+                            // ── REMOVE MEMBER ──────────────────────
+                            Button { showDeleteConfirm = true } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "trash.fill")
+                                        .font(.system(size: 14, weight: .semibold))
+                                    Text("Remove Member")
+                                        .font(CFFont.semibold(15))
+                                }
+                                .foregroundColor(.cfRed)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 52)
+                                .background(Color.cfRed.opacity(0.10))
+                                .cornerRadius(CFRadius.pill)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CFRadius.pill)
+                                        .stroke(Color.cfRed.opacity(0.25), lineWidth: 1)
+                                )
+                            }
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+
+                        Spacer().frame(height: 40)
                     }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.vertical, CFSpacing.md)
                 }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        // ── Booking flow (full-screen cover over the sheet) ────────
+        .fullScreenCover(isPresented: $showBooking) {
+            NavigationStack {
+                BookAppointmentView()
+                    .environmentObject(appointmentVM)
+                    .environmentObject(appState)
+            }
+        }
+        // ── Delete confirmation ────────────────────────────────────
+        .confirmationDialog(
+            "Remove \(member.name)?",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) { onDelete() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently remove this family member.")
+        }
+    }
+}
+
+private struct DetailPill: View {
+    let icon: String
+    let text: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(color)
+            Text(text)
+                .font(CFFont.medium(12))
+                .foregroundColor(Color(hex: "#7A95C2"))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(color.opacity(0.10))
+        .cornerRadius(CFRadius.pill)
+        .overlay(RoundedRectangle(cornerRadius: CFRadius.pill)
+            .stroke(color.opacity(0.20), lineWidth: 1))
+    }
+}
+
+private struct FMDetailRow: View {
+    let icon: String
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(Color.cfAccentLight)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(CFFont.regular(11))
+                    .foregroundColor(Color(hex: "#7A95C2"))
+                Text(value)
+                    .font(CFFont.semibold(14))
+                    .foregroundColor(.white)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, CFSpacing.md)
+        .padding(.vertical, 12)
+    }
+}
+
+// MARK: ═══════════════════════════════════════════════════
+// MARK: - ADD FAMILY MEMBER SHEET
+// MARK: ═══════════════════════════════════════════════════
+struct AddFamilyMemberSheet: View {
+    @Environment(\.dismiss) var dismiss
+    let onSave: (FamilyMember) -> Void
+
+    @State private var name       = ""
+    @State private var relation   = "Spouse"
+    @State private var ageText    = ""
+    @State private var showError  = false
+    @State private var errorMsg   = ""
+    @State private var savePressed = false
+
+    let relations = ["Spouse", "Son", "Daughter", "Father", "Mother",
+                     "Brother", "Sister", "Grandparent", "Other"]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(hex: "#0C0E2B"), Color(hex: "#0A1628")],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // Handle bar
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.white.opacity(0.15))
+                    .frame(width: 40, height: 4)
+                    .padding(.top, CFSpacing.md)
+
+                // Header
+                HStack {
+                    Button { dismiss() } label: {
+                        Text("Cancel")
+                            .font(CFFont.medium(15))
+                            .foregroundColor(Color(hex: "#7A95C2"))
+                    }
+                    Spacer()
+                    Text("Add Member")
+                        .font(CFFont.semibold(16))
+                        .foregroundColor(.white)
+                    Spacer()
+                    // Balance
+                    Text("Cancel").font(CFFont.medium(15)).opacity(0)
+                }
+                .padding(.horizontal, CFSpacing.lg)
+                .padding(.top, CFSpacing.md)
+                .padding(.bottom, CFSpacing.lg)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: CFSpacing.lg) {
+
+                        // ── Avatar preview ─────────────────────────
+                        ZStack {
+                            Circle()
+                                .fill(Color.cfAccent.opacity(0.18))
+                                .frame(width: 80, height: 80)
+                            Text(name.isEmpty ? "?" : String(name.prefix(1)).uppercased())
+                                .font(.system(size: 32, weight: .bold, design: .rounded))
+                                .foregroundColor(name.isEmpty ? Color(hex: "#4A6080") : Color.cfAccentLight)
+                        }
+                        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: name)
+
+                        // ── Form card ──────────────────────────────
+                        VStack(spacing: 0) {
+
+                            // Name field
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("Full Name", systemImage: "person.fill")
+                                    .font(CFFont.medium(12))
+                                    .foregroundColor(Color(hex: "#7A95C2"))
+                                TextField("Enter full name", text: $name)
+                                    .font(CFFont.regular(15))
+                                    .foregroundColor(.white)
+                                    .autocapitalization(.words)
+                                    .disableAutocorrection(true)
+                            }
+                            .padding(CFSpacing.md)
+
+                            Divider().background(Color.white.opacity(0.07))
+
+                            // Relation picker
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("Relationship", systemImage: "heart.fill")
+                                    .font(CFFont.medium(12))
+                                    .foregroundColor(Color(hex: "#7A95C2"))
+
+                                // Scroll chip picker
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(relations, id: \.self) { r in
+                                            Button { relation = r } label: {
+                                                Text(r)
+                                                    .font(CFFont.medium(13))
+                                                    .foregroundColor(relation == r ? .white : Color(hex: "#7A95C2"))
+                                                    .padding(.horizontal, 14)
+                                                    .padding(.vertical, 7)
+                                                    .background(relation == r
+                                                                ? Color.cfAccent
+                                                                : Color.white.opacity(0.07))
+                                                    .cornerRadius(CFRadius.pill)
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: CFRadius.pill)
+                                                            .stroke(relation == r
+                                                                    ? Color.clear
+                                                                    : Color.white.opacity(0.08), lineWidth: 1)
+                                                    )
+                                                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: relation)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                    .padding(.horizontal, 2)
+                                }
+                            }
+                            .padding(CFSpacing.md)
+
+                            Divider().background(Color.white.opacity(0.07))
+
+                            // Age field
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("Age", systemImage: "calendar")
+                                    .font(CFFont.medium(12))
+                                    .foregroundColor(Color(hex: "#7A95C2"))
+                                TextField("Enter age", text: $ageText)
+                                    .font(CFFont.regular(15))
+                                    .foregroundColor(.white)
+                                    .keyboardType(.numberPad)
+                            }
+                            .padding(CFSpacing.md)
+                        }
+                        .background(
+                            RoundedRectangle(cornerRadius: CFRadius.lg)
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CFRadius.lg)
+                                        .stroke(Color.white.opacity(0.09), lineWidth: 1)
+                                )
+                        )
+                        .padding(.horizontal, CFSpacing.md)
+
+                        // ── Error message ──────────────────────────
+                        if showError {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.cfOrange)
+                                Text(errorMsg)
+                                    .font(CFFont.regular(13))
+                                    .foregroundColor(.cfOrange)
+                            }
+                            .padding(.horizontal, CFSpacing.lg)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+
+                        // ── Save button ────────────────────────────
+                        Button {
+                            guard validate() else { return }
+                            let member = FamilyMember(
+                                name: name.trimmingCharacters(in: .whitespaces),
+                                relation: relation,
+                                age: Int(ageText) ?? 0
+                            )
+                            onSave(member)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                Text("Add Family Member")
+                                    .font(CFFont.semibold(16))
+                            }
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color(hex: "#2D5BE3"), Color(hex: "#4B7BFF")],
+                                    startPoint: .leading, endPoint: .trailing)
+                            )
+                            .cornerRadius(CFRadius.pill)
+                            .shadow(color: Color.cfAccent.opacity(0.45), radius: 14, y: 5)
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+                        .scaleEffect(savePressed ? 0.97 : 1.0)
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { _ in withAnimation(.easeInOut(duration: 0.1)) { savePressed = true  } }
+                                .onEnded   { _ in withAnimation(.easeInOut(duration: 0.1)) { savePressed = false } }
+                        )
+
+                        Spacer().frame(height: 48)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+    }
+
+    private func validate() -> Bool {
+        withAnimation {
+            if name.trimmingCharacters(in: .whitespaces).isEmpty {
+                errorMsg  = "Please enter a full name."
+                showError = true
+                return false
+            }
+            if let age = Int(ageText), age > 0, age < 130 {
+                showError = false
+                return true
+            } else {
+                errorMsg  = "Please enter a valid age (1–129)."
+                showError = true
+                return false
             }
         }
     }

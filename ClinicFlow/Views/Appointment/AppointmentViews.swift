@@ -26,6 +26,39 @@ struct BookAppointmentView: View {
                 }
                 .frame(height: 80)
 
+                // ── Booking-for banner ──────────────────────────────
+                if !appointmentVM.bookingForName.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color.cfAccentLight)
+                        Text("Booking for ")
+                            .font(CFFont.regular(13))
+                            .foregroundColor(.cfTextSecondary)
+                        + Text(appointmentVM.bookingForName)
+                            .font(CFFont.semibold(13))
+                            .foregroundColor(Color.cfTextDark)
+                        Spacer()
+                        Button {
+                            appointmentVM.bookingForName = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundColor(.cfTextSecondary.opacity(0.6))
+                        }
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.vertical, 10)
+                    .background(Color.cfAccent.opacity(0.08))
+                    .overlay(
+                        Rectangle()
+                            .fill(Color.cfAccent.opacity(0.25))
+                            .frame(height: 1),
+                        alignment: .bottom
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: CFSpacing.lg) {
                         Text("Date")

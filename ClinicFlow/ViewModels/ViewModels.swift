@@ -89,6 +89,8 @@ class AppointmentViewModel: ObservableObject {
     @Published var selectedDoctor: Doctor?
     @Published var selectedDate: Date = Date()
     @Published var selectedTimeSlot: TimeSlot?
+    /// Name of the person being booked for — empty means booking for self
+    @Published var bookingForName: String = ""
     @Published var availableDoctors = SampleData.doctors
     @Published var specialtyFilter = "All Specialties"
     @Published var timeSlots: [[TimeSlot]] = []
