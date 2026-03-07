@@ -1,166 +1,147 @@
+//
+//  QueueViews.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
-
-// MARK: - Token Generated View
-struct TokenGeneratedView: View {
-    @State private var showQueueStatus   = false
-    @State private var showDepartmentMap = false
-
-    var body: some View {
-        ZStack {
-            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                Spacer()
-
-                VStack(spacing: CFSpacing.lg) {
-                    ZStack {
-                        Circle()
-                            .fill(Color.cfAccent.opacity(0.2))
-                            .frame(width: 120, height: 120)
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.cfAccentLight)
-                    }
-
-                    Text("Token Generated")
-                        .font(CFFont.bold(24))
-                        .foregroundColor(.white)
-
-                    Text("Check-in Successful!")
-                        .font(CFFont.semibold(18))
-                        .foregroundColor(.cfTextSecondary)
-
-                    Text("You've been added to the queue")
-                        .font(CFFont.regular(14))
-                        .foregroundColor(.cfTextSecondary)
-                }
-
-                VStack(spacing: CFSpacing.sm) {
-                    Text("Your Token Number")
-                        .font(CFFont.medium(14))
-                        .foregroundColor(.cfTextSecondary)
-
-                    Text("A42")
-                        .font(.system(size: 72, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .padding(.vertical, CFSpacing.md)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.cfDivider)
-                        .cornerRadius(CFRadius.lg)
-                        .padding(.horizontal, CFSpacing.xl)
-                }
-                .padding(.top, CFSpacing.xl)
-
-                CFCard {
-                    VStack(spacing: CFSpacing.sm) {
-                        InfoRow(label: "Service",        value: "General OPD")
-                        InfoRow(label: "Check-in Time",  value: "9:15 AM")
-                        InfoRow(label: "Est. Wait Time", value: "~15 minutes")
-                    }
-                }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.top, CFSpacing.lg)
-
-                Spacer()
-
-                VStack(spacing: CFSpacing.md) {
-                    CFPrimaryButton("Queue Status")      { showQueueStatus   = true }
-                    CFPrimaryButton("Department Map", style: .outline) { showDepartmentMap = true }
-                }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.bottom, 48)
-            }
-        }
-        .navigationDestination(isPresented: $showQueueStatus)   { QueueStatusView() }
-        .navigationDestination(isPresented: $showDepartmentMap) { ClinicMapView()   }
-    }
-}
 
 // MARK: - Queue Status View
 struct QueueStatusView: View {
     let token = SampleData.queueToken
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var showNotifications  = false
+    @State private var showClinicMap      = false
+    @State private var showCancelConfirm  = false
 
     var body: some View {
         ZStack {
             LinearGradient.cfPrimaryGradient.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    Image(systemName: "bell.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.cfDivider)
-                        .clipShape(Circle())
-                }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.top, 60)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    // ── Top Bar ──────────────────────────────────
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 44, height: 44)
+                                .background(Color.cfDivider)
+                                .clipShape(Circle())
+                        }
+                        Spacer()
+                        Text("Queue Status")
+                            .font(CFFont.bold(20))
+                            .foregroundColor(.white)
+                        Spacer()
+                        Button { showNotifications = true } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "bell.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundColor(.white)
+                                    .frame(width: 44, height: 44)
+                                    .background(Color.cfDivider)
+                                    .clipShape(Circle())
+                                Circle().fill(Color.cfRed)
+                                    .frame(width: 10, height: 10)
+                                    .offset(x: 2, y: -2)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, 60)
 
-                Text("Queue Status")
-                    .font(CFFont.bold(22))
-                    .foregroundColor(.white)
+                    // ── Token Card ────────────────────────────────
+                    CFCard {
+                        VStack(spacing: CFSpacing.sm) {
+                            Text("Your Token Number")
+                                .font(CFFont.medium(13))
+                                .foregroundColor(.cfTextSecondary)
+                            Text(token.tokenNumber)
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
+                            HStack {
+                                QueueStatView(value: "0\(token.aheadCount)", label: "Ahead")
+                                Divider().background(Color.cfDivider).frame(height: 30)
+                                QueueStatView(value: "~\(token.minWait)",    label: "Min Wait")
+                                Divider().background(Color.cfDivider).frame(height: 30)
+                                QueueStatView(value: token.serving,          label: "Serving")
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, CFSpacing.lg)
+
+                    // ── Service Info ──────────────────────────────
+                    VStack(alignment: .leading, spacing: CFSpacing.sm) {
+                        Text(token.service)
+                            .font(CFFont.semibold(15)).foregroundColor(.cfAccentLight)
+                        Text("\(token.aheadCount) People ahead of you")
+                            .font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
+                        HStack(spacing: 8) {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 14)).foregroundColor(.cfAccentLight)
+                            Text("Doctor is running 10 minutes late")
+                                .font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Color.cfAccent.opacity(0.1))
+                        .cornerRadius(CFRadius.md)
+                        .overlay(RoundedRectangle(cornerRadius: CFRadius.md)
+                            .stroke(Color.cfAccentLight.opacity(0.3), lineWidth: 1))
+                    }
+                    .padding(CFSpacing.md)
+                    .background(Color.cfCardBG)
+                    .cornerRadius(CFRadius.lg)
+                    .overlay(RoundedRectangle(cornerRadius: CFRadius.lg)
+                        .stroke(Color.cfDivider, lineWidth: 1))
+                    .padding(.horizontal, CFSpacing.md)
                     .padding(.top, CFSpacing.md)
 
-                CFCard {
-                    VStack(spacing: CFSpacing.sm) {
-                        Text("Your Token Number")
-                            .font(CFFont.medium(13))
-                            .foregroundColor(.cfTextSecondary)
-
-                        Text(token.tokenNumber)
-                            .font(.system(size: 64, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
-
-                        HStack {
-                            QueueStatView(value: "\(token.aheadCount)", label: "Ahead")
-                            Divider().background(Color.cfDivider).frame(height: 30)
-                            QueueStatView(value: "\(token.minWait)",    label: "Min Wait")
-                            Divider().background(Color.cfDivider).frame(height: 30)
-                            QueueStatView(value: token.serving,         label: "Serving")
-                        }
-
-                        HStack(spacing: 4) {
-                            Text(token.service)
-                                .font(CFFont.medium(13))
-                                .foregroundColor(.cfAccentLight)
-                            Image(systemName: "circle.fill")
-                                .font(.system(size: 6))
-                                .foregroundColor(.cfGreen)
-                            Text("Doctor is running 10 minutes late")
-                                .font(CFFont.regular(12))
-                                .foregroundColor(.cfTextSecondary)
+                    // ── Queue Timeline ────────────────────────────
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Queue Timeline")
+                            .font(CFFont.semibold(15)).foregroundColor(.cfAccentLight)
+                            .padding(.bottom, CFSpacing.md)
+                        ForEach(queueTimeline, id: \.0) { item in
+                            QueueTimelineRow(range: item.0, status: item.1, isYou: item.2)
                         }
                     }
-                }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.top, CFSpacing.lg)
+                    .padding(CFSpacing.md)
+                    .background(Color.cfCardBG)
+                    .cornerRadius(CFRadius.lg)
+                    .overlay(RoundedRectangle(cornerRadius: CFRadius.lg)
+                        .stroke(Color.cfDivider, lineWidth: 1))
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, CFSpacing.md)
 
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Queue Timeline")
-                        .font(CFFont.semibold(15))
-                        .foregroundColor(.white)
-                        .padding(.bottom, CFSpacing.md)
-
-                    ForEach(queueTimeline, id: \.0) { item in
-                        QueueTimelineRow(range: item.0, status: item.1, isYou: item.2)
+                    // ── Buttons ───────────────────────────────────
+                    VStack(spacing: CFSpacing.md) {
+                        CFPrimaryButton("View Department Map") { showClinicMap = true }
+                        CFPrimaryButton("Cancel Check-in", style: .destructive) { showCancelConfirm = true }
                     }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, CFSpacing.lg)
+                    .padding(.bottom, 100)
                 }
-                .padding(CFSpacing.md)
-                .background(Color.cfCardBG)
-                .cornerRadius(CFRadius.lg)
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.top, CFSpacing.md)
-
-                Spacer()
-
-                VStack(spacing: CFSpacing.md) {
-                    CFPrimaryButton("View Department Map") {}
-                    CFPrimaryButton("Cancel Check-in", style: .destructive) {}
-                }
-                .padding(.horizontal, CFSpacing.md)
-                .padding(.bottom, 48)
             }
+        }
+        .navigationBarHidden(true)
+        .navigationDestination(isPresented: $showClinicMap) { ClinicMapView() }
+        .sheet(isPresented: $showNotifications) {
+            NotificationsView().environmentObject(appState)
+        }
+        .confirmationDialog("Cancel Check-in", isPresented: $showCancelConfirm, titleVisibility: .visible) {
+            Button("Yes, Cancel Check-in", role: .destructive) {
+                appState.selectedTab = 1
+            }
+            Button("Keep My Place", role: .cancel) {}
+        } message: {
+            Text("Are you sure? You will lose your place in the queue.")
         }
     }
 
@@ -234,98 +215,172 @@ struct YourTurnAlertView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+            // Light blue-grey background matching screenshot
+            Color(hex: "#EBF0FF").ignoresSafeArea()
 
             VStack(spacing: 0) {
+                // ── Nav Bar ──────────────────────────────────────
                 HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(Color(hex: "#1A2B6D"))
+                            .frame(width: 40, height: 40)
+                            .background(Color.white)
+                            .clipShape(Circle())
+                            .shadow(color: .black.opacity(0.07), radius: 4, x: 0, y: 2)
+                    }
                     Spacer()
-                    Image(systemName: "bell.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.cfDivider)
-                        .clipShape(Circle())
+                    // Bell with badge (no title — matches screenshot)
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 18))
+                            .foregroundColor(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color(hex: "#2D5BE3"))
+                            .clipShape(Circle())
+                        Circle().fill(Color.cfRed)
+                            .frame(width: 10, height: 10)
+                            .offset(x: 2, y: -2)
+                    }
                 }
                 .padding(.horizontal, CFSpacing.md)
                 .padding(.top, 60)
 
-                Text("Queue Status")
-                    .font(CFFont.bold(22))
-                    .foregroundColor(.white)
-                    .padding(.top, CFSpacing.md)
+                // ── Blue Card ─────────────────────────────────────
+                VStack(spacing: 0) {
+                    // Title
+                    Text("Queue Status")
+                        .font(CFFont.bold(22))
+                        .foregroundColor(.white)
+                        .padding(.top, CFSpacing.lg)
+                        .padding(.bottom, CFSpacing.lg)
 
-                CFCard {
-                    VStack(spacing: CFSpacing.md) {
-                        ZStack {
-                            Circle().fill(Color.cfAccent.opacity(0.2)).frame(width: 80, height: 80)
-                            Image(systemName: "clock.fill")
-                                .font(.system(size: 36))
-                                .foregroundColor(.cfAccentLight)
-                        }
-
-                        Text("Your Turn is Next!")
-                            .font(CFFont.bold(20))
-                            .foregroundColor(.white)
-
-                        Text("Please proceed to the consultation room")
-                            .font(CFFont.regular(14))
-                            .foregroundColor(.cfTextSecondary)
-                            .multilineTextAlignment(.center)
-
-                        VStack(spacing: 4) {
-                            Text("Your Token Number")
-                                .font(CFFont.medium(13))
-                                .foregroundColor(.cfTextSecondary)
-                            Text("A42")
-                                .font(.system(size: 56, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
-                        }
-
-                        VStack(alignment: .leading, spacing: CFSpacing.sm) {
-                            HStack {
-                                Image(systemName: "location.fill").foregroundColor(.cfAccentLight)
-                                Text("Room 203 - General OPD")
-                                    .font(CFFont.medium(14))
-                                    .foregroundColor(.white)
-                            }
-                            HStack {
-                                Image(systemName: "person.fill").foregroundColor(.cfAccentLight)
-                                Text("Dr. Sarah John is ready to see you")
-                                    .font(CFFont.regular(13))
-                                    .foregroundColor(.cfTextSecondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(CFSpacing.md)
-                        .background(Color.cfDivider)
-                        .cornerRadius(CFRadius.md)
+                    // Clock icon with rings
+                    ZStack {
+                        Circle()
+                            .stroke(Color.cfAccentLight.opacity(0.4), lineWidth: 5)
+                            .frame(width: 112, height: 112)
+                        Circle()
+                            .stroke(Color.cfAccentLight, lineWidth: 3)
+                            .frame(width: 82, height: 82)
+                        Image(systemName: "clock.fill")
+                            .font(.system(size: 38))
+                            .foregroundColor(.cfAccentLight)
                     }
+                    .padding(.bottom, CFSpacing.lg)
+
+                    // Heading
+                    Text("Your Turn is Next!")
+                        .font(CFFont.bold(22))
+                        .foregroundColor(.white)
+                        .padding(.bottom, 6)
+
+                    Text("Please proceed to the consultation room")
+                        .font(CFFont.regular(14))
+                        .foregroundColor(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, CFSpacing.lg)
+                        .padding(.bottom, CFSpacing.lg)
+
+                    // Token box
+                    VStack(spacing: 6) {
+                        Text("Your Token Number")
+                            .font(CFFont.medium(13))
+                            .foregroundColor(.white.opacity(0.7))
+                        Text("A42")
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CFSpacing.lg)
+                    .background(Color.white.opacity(0.12))
+                    .cornerRadius(CFRadius.lg)
+                    .padding(.horizontal, CFSpacing.lg)
+                    .padding(.bottom, CFSpacing.xl)
                 }
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: "#2D5BE3"), Color(hex: "#1A2B6D")],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .cornerRadius(CFRadius.xl)
+                .shadow(color: Color(hex: "#2D5BE3").opacity(0.35), radius: 18, x: 0, y: 8)
                 .padding(.horizontal, CFSpacing.md)
                 .padding(.top, CFSpacing.lg)
 
-                HStack {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.cfOrange)
-                    Text("Please arrive within 5 minutes or your turn may be skipped")
+                // ── Room & Doctor Info ────────────────────────────
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 16))
+                            .foregroundColor(Color(hex: "#2D5BE3"))
+                        Text("Room 203  -  General OPD")
+                            .font(CFFont.semibold(15))
+                            .foregroundColor(Color(hex: "#1A2B6D"))
+                        Spacer()
+                    }
+                    Text("Dr. Sarah John is ready to see you")
                         .font(CFFont.regular(13))
-                        .foregroundColor(.cfTextSecondary)
+                        .foregroundColor(Color(hex: "#2D5BE3"))
+                        .padding(.leading, 26)
                 }
                 .padding(CFSpacing.md)
-                .background(Color.cfOrange.opacity(0.1))
-                .cornerRadius(CFRadius.md)
+                .background(Color.white)
+                .cornerRadius(CFRadius.lg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: CFRadius.lg)
+                        .stroke(Color(hex: "#2D5BE3").opacity(0.18), lineWidth: 1)
+                )
                 .padding(.horizontal, CFSpacing.md)
-                .padding(.top, CFSpacing.md)
+                .padding(.top, CFSpacing.lg)
 
                 Spacer()
 
-                VStack(spacing: CFSpacing.md) {
+                // ── Action Buttons ────────────────────────────────
+                VStack(spacing: CFSpacing.sm) {
+                    // Primary: Get Directions
                     CFPrimaryButton("Get Directions to Room 203") {}
-                    CFPrimaryButton("I Need More Time", style: .outline) {}
+
+                    // Outline: I Need More Time
+                    Button {} label: {
+                        Text("I Need More Time")
+                            .font(CFFont.semibold(16))
+                            .foregroundColor(Color(hex: "#2D5BE3"))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(Color.white)
+                            .cornerRadius(CFRadius.pill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CFRadius.pill)
+                                    .stroke(Color(hex: "#2D5BE3"), lineWidth: 1.5)
+                            )
+                    }
                 }
                 .padding(.horizontal, CFSpacing.md)
+
+                // ── Info Banner ───────────────────────────────────
+                HStack(spacing: 8) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 15))
+                        .foregroundColor(Color(hex: "#2D5BE3"))
+                    Text("Please arrive within 5 minutes or your turn may be skipped")
+                        .font(CFFont.regular(13))
+                        .foregroundColor(Color(hex: "#2D5BE3"))
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.vertical, 14)
+                .background(Color(hex: "#2D5BE3").opacity(0.09))
+                .cornerRadius(CFRadius.md)
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.top, CFSpacing.md)
                 .padding(.bottom, 48)
             }
         }
+        .navigationBarHidden(true)
     }
 }
 

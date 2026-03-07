@@ -1,3 +1,10 @@
+//
+//  ServiceSelectionView.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 
 // MARK: - Service Selection View
@@ -157,6 +164,7 @@ struct ServiceCategorySection: View {
 // MARK: - Check-In Type View
 struct CheckInTypeView: View {
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appState: AppState
     let service: ClinicService
     @State private var selectedType: CheckInType = .walking
     @State private var showPatientInfo = false
@@ -277,6 +285,7 @@ struct CheckInTypeCard: View {
 // MARK: - Patient Info View
 struct PatientInfoView: View {
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var appState: AppState
     @State private var fullName  = ""
     @State private var phone     = ""
     @State private var nic       = ""
@@ -340,14 +349,133 @@ struct PatientInfoView: View {
                     .padding(CFSpacing.md)
                 }
 
-                CFPrimaryButton("Get Queue Token") { showTokenGenerated = true }
-                    .padding(.horizontal, CFSpacing.md)
-                    .padding(.bottom, 48)
-                    .padding(.top, CFSpacing.md)
+                CFPrimaryButton("Get Queue Token") {
+                    showTokenGenerated = true
+                }
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.bottom, 48)
+                .padding(.top, CFSpacing.md)
             }
         }
         .navigationDestination(isPresented: $showTokenGenerated) {
-            TokenGeneratedView()
+            QueueTokenGeneratedView(
+                serviceName: serviceType,
+                checkInTime: {
+                    let f = DateFormatter(); f.timeStyle = .short
+                    return f.string(from: Date())
+                }()
+            )
+        }
+    }
+}
+
+// MARK: - Token Generated View (Service flow version)
+struct QueueTokenGeneratedView: View {
+    @EnvironmentObject var appState: AppState
+    let serviceName:  String
+    let checkInTime:  String
+    @State private var showQueueStatus = false
+
+    var body: some View {
+        ZStack {
+            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Spacer()
+
+                Text("Token Generated")
+                    .font(CFFont.bold(28))
+                    .foregroundColor(.white)
+                    .padding(.bottom, CFSpacing.lg)
+
+                // ── Success card ─────────────────────────────────
+                VStack(spacing: CFSpacing.lg) {
+                    ZStack {
+                        Circle().stroke(Color.cfAccentLight.opacity(0.3), lineWidth: 4)
+                            .frame(width: 110, height: 110)
+                        Circle().stroke(Color.cfAccentLight, lineWidth: 3)
+                            .frame(width: 82, height: 82)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 38, weight: .bold))
+                            .foregroundColor(.cfAccentLight)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text("Check-in Successful!")
+                            .font(CFFont.bold(20)).foregroundColor(.white)
+                        Text("You've been added to the queue")
+                            .font(CFFont.regular(14)).foregroundColor(.cfTextSecondary)
+                    }
+
+                    VStack(spacing: 4) {
+                        Text("Your Token Number")
+                            .font(CFFont.medium(13)).foregroundColor(.cfTextSecondary)
+                        Text("A42")
+                            .font(.system(size: 64, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CFSpacing.md)
+                            .background(Color.white.opacity(0.08))
+                            .cornerRadius(CFRadius.md)
+                            .padding(.horizontal, CFSpacing.xl)
+                    }
+                }
+                .padding(CFSpacing.xl)
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: "#2D5BE3").opacity(0.5), Color(hex: "#1A2B6D")],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .cornerRadius(CFRadius.xl)
+                .padding(.horizontal, CFSpacing.md)
+
+                // ── Info rows ────────────────────────────────────
+                VStack(spacing: CFSpacing.sm) {
+                    tokenRow(label: "Service:",        value: serviceName)
+                    tokenRow(label: "Check-in Time:",  value: checkInTime)
+                    tokenRow(label: "Est. Wait Time:", value: "~15 minutes")
+                }
+                .padding(CFSpacing.md)
+                .background(Color.cfCardBG)
+                .cornerRadius(CFRadius.lg)
+                .overlay(RoundedRectangle(cornerRadius: CFRadius.lg)
+                    .stroke(Color.cfDivider, lineWidth: 1))
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.top, CFSpacing.lg)
+
+                Spacer()
+
+                // ── Buttons ──────────────────────────────────────
+                HStack(spacing: CFSpacing.md) {
+                    CFPrimaryButton("Queue Status") { showQueueStatus = true }
+
+                    Button { showQueueStatus = true } label: {
+                        Text("Department Map")
+                            .font(CFFont.semibold(15)).foregroundColor(.cfAccentLight)
+                            .frame(maxWidth: .infinity).frame(height: 52)
+                            .background(Color.cfAccent.opacity(0.15))
+                            .cornerRadius(CFRadius.pill)
+                            .overlay(RoundedRectangle(cornerRadius: CFRadius.pill)
+                                .stroke(Color.cfAccentLight, lineWidth: 1.5))
+                    }
+                }
+                .padding(.horizontal, CFSpacing.md)
+                .padding(.bottom, 48)
+            }
+        }
+        .navigationBarHidden(true)
+        .navigationDestination(isPresented: $showQueueStatus) {
+            QueueStatusView()
+                .environmentObject(appState)
+        }
+    }
+
+    private func tokenRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label).font(CFFont.medium(14)).foregroundColor(.cfAccentLight)
+            Spacer()
+            Text(value).font(CFFont.semibold(14)).foregroundColor(.white)
         }
     }
 }

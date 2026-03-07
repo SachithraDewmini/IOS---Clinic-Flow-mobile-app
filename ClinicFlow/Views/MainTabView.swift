@@ -1,3 +1,10 @@
+//
+//  MainTabView.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import SwiftUI
 
 struct MainTabView: View {
@@ -13,24 +20,33 @@ struct MainTabView: View {
             HomeView()
                 .environmentObject(homeVM)
                 .environmentObject(appointmentVM)
+                .environmentObject(appState)
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
                 }
                 .tag(0)
             
-            AppointmentsListView()
-                .environmentObject(appointmentVM)
-                .tabItem {
-                    Label("Services", systemImage: "calendar")
-                }
-                .tag(1)
+            // ── Services tab — needs a NavigationStack to drive the full flow ──
+            NavigationStack {
+                ServiceSelectionView()
+            }
+            .environmentObject(queueVM)
+            .environmentObject(appState)
+            .tabItem {
+                Label("Services", systemImage: "list.bullet.rectangle")
+            }
+            .tag(1)
             
-            QueueStatusView()
-                .environmentObject(queueVM)
-                .tabItem {
-                    Label("Progress", systemImage: "clock.fill")
-                }
-                .tag(2)
+            // ── Progress tab ──────────────────────────────────────────────────
+            NavigationStack {
+                QueueStatusView()
+                    .environmentObject(queueVM)
+                    .environmentObject(appState)
+            }
+            .tabItem {
+                Label("Progress", systemImage: "clock.fill")
+            }
+            .tag(2)
             
             ProfileView()
                 .environmentObject(profileVM)

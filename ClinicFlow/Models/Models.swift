@@ -1,3 +1,10 @@
+//
+//  Models.swift
+//  ClinicFlow
+//
+//  Created by COBSCCOMP242P-057 on 2026-03-01.
+//
+
 import Foundation
 
 // MARK: - User
@@ -23,7 +30,7 @@ struct FamilyMember: Identifiable, Codable {
 }
 
 // MARK: - Doctor
-struct Doctor: Identifiable, Codable {
+struct Doctor: Identifiable, Codable, Hashable {
     var id: String = UUID().uuidString
     var name: String
     var specialty: String
@@ -43,7 +50,7 @@ struct Doctor: Identifiable, Codable {
 }
 
 // MARK: - Appointment
-struct Appointment: Identifiable, Codable {
+struct Appointment: Identifiable, Codable, Hashable {
     var id: String = UUID().uuidString
     var doctor: Doctor
     var date: Date
