@@ -62,7 +62,8 @@ struct Appointment: Identifiable, Codable, Hashable {
     var paymentStatus: PaymentStatus
     var consultationFee: Int
     var serviceCharge: Int
-    
+    var isAddedToCalendar: Bool = false
+
     var totalAmount: Int { consultationFee + serviceCharge }
 }
 
@@ -199,6 +200,20 @@ struct ClinicService: Identifiable {
     var iconName: String
     var color: String
     var isEmergency: Bool = false
+
+    /// Maps this service to the matching Doctor.specialty string.
+    /// Returns nil when any specialty is valid (general / diagnostic services).
+    var doctorSpecialty: String? {
+        switch name {
+        case "Cardiology":   return "Cardiologist"
+        case "Neurology":    return "Neurologist"
+        case "Orthopedics":  return "Orthopedic"
+        case "Pediatrics":   return "Pediatrician"
+        case "General OPD",
+             "Emergency":    return "General Physician"
+        default:             return nil   // Laboratory, Radiology, Pharmacy → show all
+        }
+    }
 }
 
 enum ServiceCategory: String {
@@ -214,7 +229,6 @@ struct VisitStep: Identifiable {
     var time: String?
     var status: StepStatus
     var detail: String?
-    var icon: String = "circle.fill"
 }
 
 enum StepStatus {
@@ -224,9 +238,82 @@ enum StepStatus {
 // MARK: - Sample Data
 struct SampleData {
     static let doctors = [
-        Doctor(name: "Dr. Jhon Thomes", specialty: "Cardiologist", experience: 15, rating: 4.8, reviewCount: 245, consultationFee: 1500, serviceCharge: 100, qualifications: ["MBBS - University of Colombo", "MS Internal Medicine", "Fellow of Royal College of Physicians"], about: "Dr. Jhon Thomes is a board-certified general physician with 15 years of experience. She specializes in preventive medicine and chronic disease management.", availableToday: true, initials: "JT", initialsColor: "#1A6B8A"),
-        Doctor(name: "Dr. Sara Johnson", specialty: "General Physician", experience: 12, rating: 4.6, reviewCount: 189, consultationFee: 1500, serviceCharge: 100, qualifications: ["MBBS", "MD General Medicine"], about: "Dr. Sara Johnson specializes in general medicine with a focus on preventive care.", availableToday: true, initials: "SJ", initialsColor: "#2ECC71"),
-        Doctor(name: "Dr. Anne Lee", specialty: "Pediatrician", experience: 8, rating: 4.7, reviewCount: 312, consultationFee: 2000, serviceCharge: 100, qualifications: ["MBBS", "DCH", "MD Pediatrics"], about: "Dr. Anne Lee is a dedicated pediatrician with expertise in child health.", availableToday: false, initials: "AN", initialsColor: "#8B5E3C"),
+        // ── Cardiologist ──────────────────────────────────────────────
+        Doctor(name: "Dr. Jhon Thomes",   specialty: "Cardiologist",      experience: 15, rating: 4.8, reviewCount: 245,
+               consultationFee: 1500, serviceCharge: 100,
+               qualifications: ["MBBS - University of Colombo", "MS Cardiology", "Fellow of Royal College of Physicians"],
+               about: "Dr. Jhon Thomes is a board-certified cardiologist with 15 years of experience, specialising in preventive cardiology and chronic heart disease management.",
+               availableToday: true,  initials: "JT", initialsColor: "#1A6B8A"),
+        Doctor(name: "Dr. Priya Mendis",  specialty: "Cardiologist",      experience: 10, rating: 4.7, reviewCount: 180,
+               consultationFee: 1800, serviceCharge: 100,
+               qualifications: ["MBBS", "MD Cardiology", "European Board of Cardiology"],
+               about: "Dr. Priya Mendis specialises in interventional cardiology and echocardiography with a decade of clinical experience.",
+               availableToday: false, initials: "PM", initialsColor: "#2D5BE3"),
+
+        // ── General Physician ─────────────────────────────────────────
+        Doctor(name: "Dr. Sara Johnson",  specialty: "General Physician",  experience: 12, rating: 4.6, reviewCount: 189,
+               consultationFee: 1500, serviceCharge: 100,
+               qualifications: ["MBBS", "MD General Medicine"],
+               about: "Dr. Sara Johnson specialises in general medicine with a focus on preventive care and chronic disease management.",
+               availableToday: true,  initials: "SJ", initialsColor: "#2ECC71"),
+        Doctor(name: "Dr. Amal Perera",   specialty: "General Physician",  experience: 7,  rating: 4.5, reviewCount: 132,
+               consultationFee: 1200, serviceCharge: 100,
+               qualifications: ["MBBS - University of Kelaniya", "Diploma in Family Medicine"],
+               about: "Dr. Amal Perera focuses on family medicine, providing holistic primary care to patients of all ages.",
+               availableToday: true,  initials: "AP", initialsColor: "#00C6B8"),
+        Doctor(name: "Dr. Nisha Fernando", specialty: "General Physician", experience: 9,  rating: 4.4, reviewCount: 97,
+               consultationFee: 1300, serviceCharge: 100,
+               qualifications: ["MBBS", "MRCGP"],
+               about: "Dr. Nisha Fernando is experienced in acute illness management and long-term condition care.",
+               availableToday: false, initials: "NF", initialsColor: "#8B5CF6"),
+
+        // ── Pediatrician ──────────────────────────────────────────────
+        Doctor(name: "Dr. Anne Lee",      specialty: "Pediatrician",       experience: 8,  rating: 4.7, reviewCount: 312,
+               consultationFee: 2000, serviceCharge: 100,
+               qualifications: ["MBBS", "DCH", "MD Pediatrics"],
+               about: "Dr. Anne Lee is a dedicated pediatrician with expertise in child health and developmental assessments.",
+               availableToday: false, initials: "AN", initialsColor: "#8B5E3C"),
+        Doctor(name: "Dr. Kavya Raj",     specialty: "Pediatrician",       experience: 6,  rating: 4.6, reviewCount: 204,
+               consultationFee: 1800, serviceCharge: 100,
+               qualifications: ["MBBS", "MD Pediatrics", "Neonatal Care Certificate"],
+               about: "Dr. Kavya Raj specialises in neonatal and child health, with special interest in childhood nutrition.",
+               availableToday: true,  initials: "KR", initialsColor: "#FF6B35"),
+
+        // ── Dermatologist ─────────────────────────────────────────────
+        Doctor(name: "Dr. Layla Hassan",  specialty: "Dermatologist",      experience: 11, rating: 4.9, reviewCount: 421,
+               consultationFee: 2500, serviceCharge: 100,
+               qualifications: ["MBBS", "MD Dermatology", "FRCP Dermatology"],
+               about: "Dr. Layla Hassan is a leading dermatologist specialising in medical and cosmetic dermatology including acne, eczema, and skin cancer screening.",
+               availableToday: true,  initials: "LH", initialsColor: "#E74C3C"),
+        Doctor(name: "Dr. Rohan Silva",   specialty: "Dermatologist",      experience: 5,  rating: 4.5, reviewCount: 88,
+               consultationFee: 2000, serviceCharge: 100,
+               qualifications: ["MBBS", "Diploma in Clinical Dermatology"],
+               about: "Dr. Rohan Silva provides evidence-based dermatological care for both adults and children.",
+               availableToday: false, initials: "RS", initialsColor: "#F59E0B"),
+
+        // ── Orthopedic ────────────────────────────────────────────────
+        Doctor(name: "Dr. Sunil Wijesena", specialty: "Orthopedic",        experience: 18, rating: 4.8, reviewCount: 310,
+               consultationFee: 2500, serviceCharge: 100,
+               qualifications: ["MBBS", "MS Orthopedics", "Fellowship in Joint Replacement"],
+               about: "Dr. Sunil Wijesena is a senior orthopaedic surgeon specialising in joint replacement, sports injuries, and spine disorders.",
+               availableToday: true,  initials: "SW", initialsColor: "#1A6B8A"),
+        Doctor(name: "Dr. Mira Cooray",   specialty: "Orthopedic",         experience: 9,  rating: 4.6, reviewCount: 174,
+               consultationFee: 2200, serviceCharge: 100,
+               qualifications: ["MBBS", "MS Orthopedics", "Diploma in Sports Medicine"],
+               about: "Dr. Mira Cooray specialises in sports injuries and minimally invasive orthopaedic procedures.",
+               availableToday: false, initials: "MC", initialsColor: "#10B981"),
+
+        // ── Neurologist ───────────────────────────────────────────────
+        Doctor(name: "Dr. Faisal Ameen",  specialty: "Neurologist",        experience: 14, rating: 4.7, reviewCount: 195,
+               consultationFee: 3000, serviceCharge: 100,
+               qualifications: ["MBBS", "MD Neurology", "Fellowship in Epilepsy"],
+               about: "Dr. Faisal Ameen is an experienced neurologist with expertise in epilepsy, stroke management, and neurodegenerative diseases.",
+               availableToday: true,  initials: "FA", initialsColor: "#6366F1"),
+        Doctor(name: "Dr. Thilini Dias",  specialty: "Neurologist",        experience: 8,  rating: 4.5, reviewCount: 112,
+               consultationFee: 2800, serviceCharge: 100,
+               qualifications: ["MBBS", "MD Neurology"],
+               about: "Dr. Thilini Dias focuses on headache disorders, multiple sclerosis, and movement disorders.",
+               availableToday: false, initials: "TD", initialsColor: "#8B5CF6"),
     ]
     
     static let currentUser = User(
@@ -279,12 +366,12 @@ struct SampleData {
     ]
     
     static let visitSteps = [
-        VisitStep(title: "Check-in Complete",  time: "9:18 AM", status: .completed,  icon: "checkmark.circle.fill"),
-        VisitStep(title: "Registration",       time: "9:18 AM", status: .completed,  icon: "person.text.rectangle.fill"),
-        VisitStep(title: "Consultation",       time: "9:18 AM", status: .inProgress, detail: "In Progress....", icon: "stethoscope"),
-        VisitStep(title: "Laboratory Test",    time: nil,       status: .pending,    icon: "flask.fill"),
-        VisitStep(title: "Pharmacy",           time: nil,       status: .pending,    icon: "pills.fill"),
-        VisitStep(title: "Payment & Checkout", time: nil,       status: .pending,    icon: "creditcard.fill"),
+        VisitStep(title: "Check-in Complete", time: "6:19 AM", status: .completed),
+        VisitStep(title: "Registration", time: "9:15 AM", status: .completed),
+        VisitStep(title: "Consultation", time: nil, status: .inProgress, detail: "In Progress..."),
+        VisitStep(title: "Laboratory Test", time: nil, status: .pending),
+        VisitStep(title: "Pharmacy", time: nil, status: .pending),
+        VisitStep(title: "Payment & Checkout", time: nil, status: .pending),
     ]
     
     static let medicalHistory = [

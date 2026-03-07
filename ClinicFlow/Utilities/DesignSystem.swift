@@ -11,7 +11,7 @@ import SwiftUI
 extension Color {
     static let cfPrimaryDark   = Color(hex: "#0A1628")   // Deep navy background
     static let cfPrimary       = Color(hex: "#1A2B4A")   // Card navy
-    static let cfAccent        = Color(hex: "#2D5BE3")   // Blue accent
+    static let cfAccent        = Color(hex: "#00008b")   // Blue accent
     static let cfAccentLight   = Color(hex: "#4B7BFF")   // Light blue
     static let cfTeal          = Color(hex: "#00C6B8")   // Teal highlight
     static let cfGreen         = Color(hex: "#2ECC71")   // Success green
@@ -81,7 +81,7 @@ struct CFRadius {
 // MARK: - Gradient
 extension LinearGradient {
     static let cfPrimaryGradient = LinearGradient(
-        colors: [Color(hex: "#1A2B6D"), Color(hex: "#0A1628")],
+        colors: [Color(hex: "#00468b"), Color(hex: "#0A1628")],
         startPoint: .top, endPoint: .bottom
     )
     static let cfAccentGradient = LinearGradient(

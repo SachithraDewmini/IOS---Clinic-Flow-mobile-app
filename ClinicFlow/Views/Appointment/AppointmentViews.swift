@@ -6,8 +6,7 @@
 //
 
 import SwiftUI
-
-// MARK: - Book Appointment - Date Selection
+import EventKit
 struct BookAppointmentView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
@@ -15,6 +14,12 @@ struct BookAppointmentView: View {
     @State private var selectedDate = Date()
     @State private var displayMonth = Date()
     @State private var showDoctors  = false
+
+    // Resolve service metadata for the banner (nil when booking outside service flow)
+    private var bookingService: ClinicService? {
+        guard !appointmentVM.bookingServiceName.isEmpty else { return nil }
+        return SampleData.services.first { $0.name == appointmentVM.bookingServiceName }
+    }
 
     var body: some View {
         ZStack {
@@ -26,7 +31,44 @@ struct BookAppointmentView: View {
                 }
                 .frame(height: 80)
 
-                // ── Booking-for banner ──────────────────────────────
+                // ── Service context banner ────────────────────────
+                if let svc = bookingService {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color(hex: svc.color).opacity(0.18))
+                                .frame(width: 32, height: 32)
+                            Image(systemName: svc.iconName)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(Color(hex: svc.color))
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Booking for")
+                                .font(CFFont.regular(11))
+                                .foregroundColor(.cfTextSecondary)
+                            Text(svc.name)
+                                .font(CFFont.semibold(13))
+                                .foregroundColor(Color.cfTextDark)
+                        }
+                        Spacer()
+                        // Show which specialty will be shown
+                        if let sp = svc.doctorSpecialty {
+                            Text(sp)
+                                .font(CFFont.medium(11))
+                                .foregroundColor(Color(hex: svc.color))
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(Color(hex: svc.color).opacity(0.10))
+                                .cornerRadius(CFRadius.pill)
+                        }
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.vertical, 10)
+                    .background(Color.cfAccent.opacity(0.05))
+                    .overlay(Rectangle().fill(Color.cfAccent.opacity(0.15)).frame(height: 1), alignment: .bottom)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                // ── Booking-for-member banner ─────────────────────
                 if !appointmentVM.bookingForName.isEmpty {
                     HStack(spacing: 10) {
                         Image(systemName: "person.fill")
@@ -160,57 +202,216 @@ struct SelectDoctorView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appointmentVM: AppointmentViewModel
     @EnvironmentObject var appState: AppState
-    @State private var specialty = "All Specialties"
+
+    @State private var selectedSpecialty = "All"
     @State private var showDoctorProfile: Doctor?
-    @State private var showTimeSlots = false
+    @State private var showTimeSlots     = false
+    @State private var chipsVisible      = false
+    @State private var listVisible       = false
+
+    // ── Service context ──────────────────────────────────────
+    private var bookingService: ClinicService? {
+        guard !appointmentVM.bookingServiceName.isEmpty else { return nil }
+        return SampleData.services.first { $0.name == appointmentVM.bookingServiceName }
+    }
+
+    /// Specialty that must be shown — nil means free choice (no service context)
+    private var lockedSpecialty: String? { bookingService?.doctorSpecialty }
+
+    // ── Chip list (only shown when NOT locked) ────────────────
+    private var specialties: [String] {
+        ["All"] + Array(
+            Set(appointmentVM.availableDoctors.map { $0.specialty })
+        ).sorted()
+    }
+
+    // ── Active filter (locked wins over chip selection) ───────
+    private var activeSpecialty: String? {
+        if let locked = lockedSpecialty { return locked }
+        return selectedSpecialty == "All" ? nil : selectedSpecialty
+    }
+
+    // ── Filtered doctor list ──────────────────────────────────
+    private var filteredDoctors: [Doctor] {
+        guard let sp = activeSpecialty else { return appointmentVM.availableDoctors }
+        return appointmentVM.availableDoctors.filter { $0.specialty == sp }
+    }
 
     var body: some View {
         ZStack {
-            Color.white.ignoresSafeArea()
+            Color(hex: "#F4F6FB").ignoresSafeArea()
+
             VStack(spacing: 0) {
-                ZStack {
-                    LinearGradient.cfPrimaryGradient
-                    VStack { CFNavBar(title: "Available Doctors", isDark: true, onBack: { dismiss() }); Spacer() }
-                }
-                .frame(height: 80)
 
-                HStack {
-                    Text("Specialty").font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
-                    Spacer()
-                    HStack {
-                        Text(specialty).font(CFFont.medium(14)).foregroundColor(Color.cfTextDark)
-                        Image(systemName: "chevron.down").font(.system(size: 12)).foregroundColor(.cfTextSecondary)
-                    }
-                    .padding(.horizontal, CFSpacing.md).padding(.vertical, 8)
-                    .background(Color.cfInputBG).cornerRadius(CFRadius.md)
-                }
-                .padding(.horizontal, CFSpacing.md).padding(.vertical, CFSpacing.md)
+                // ── Header ─────────────────────────────────────────
+                ZStack(alignment: .bottom) {
+                    LinearGradient.cfPrimaryGradient.ignoresSafeArea(edges: .top)
+                    VStack(spacing: 0) {
+                        CFNavBar(title: "Available Doctors", isDark: true, onBack: { dismiss() })
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: CFSpacing.md) {
-                        ForEach(appointmentVM.availableDoctors) { doctor in
-                            DoctorListCard(doctor: doctor) {
-                                showDoctorProfile = doctor
-                            } onBook: {
-                                appointmentVM.selectedDoctor = doctor
-                                showTimeSlots = true
+                        // Context subtitle row
+                        HStack(spacing: 8) {
+                            // Service badge (when coming from service flow)
+                            if let svc = bookingService {
+                                HStack(spacing: 5) {
+                                    Image(systemName: svc.iconName)
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text(svc.name)
+                                        .font(CFFont.medium(11))
+                                }
+                                .foregroundColor(Color(hex: svc.color))
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .background(Color(hex: svc.color).opacity(0.18))
+                                .cornerRadius(CFRadius.pill)
+                            }
+
+                            Text("\(filteredDoctors.count) doctor\(filteredDoctors.count == 1 ? "" : "s") available")
+                                .font(CFFont.regular(12))
+                                .foregroundColor(Color.white.opacity(0.55))
+
+                            Spacer()
+
+                            // Active specialty pill
+                            if let sp = activeSpecialty {
+                                Text(sp)
+                                    .font(CFFont.semibold(11))
+                                    .foregroundColor(Color.cfAccentLight)
+                                    .padding(.horizontal, 9).padding(.vertical, 4)
+                                    .background(Color.cfAccentLight.opacity(0.14))
+                                    .cornerRadius(CFRadius.pill)
                             }
                         }
+                        .padding(.horizontal, CFSpacing.md)
+                        .padding(.bottom, 10)
                     }
-                    .padding(.horizontal, CFSpacing.md).padding(.bottom, 32)
+                }
+                .frame(height: lockedSpecialty == nil ? 108 : 108)
+
+                // ── Specialty chips (only shown when NOT locked) ───
+                if lockedSpecialty == nil {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(specialties, id: \.self) { sp in
+                                SpecialtyChip(
+                                    title: sp,
+                                    icon: specialtyIcon(sp),
+                                    isSelected: selectedSpecialty == sp
+                                ) {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                        selectedSpecialty = sp
+                                        listVisible = false
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                                        withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) {
+                                            listVisible = true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, CFSpacing.md)
+                        .padding(.vertical, CFSpacing.md)
+                    }
+                    .opacity(chipsVisible ? 1 : 0)
+                    .offset(y: chipsVisible ? 0 : -10)
+                    .background(Color.white)
+                    .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
+                } else {
+                    // Locked — show a non-interactive specialty label strip
+                    HStack(spacing: 8) {
+                        Image(systemName: specialtyIcon(lockedSpecialty!))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color.cfAccent)
+                        Text("Showing \(lockedSpecialty!) specialists only")
+                            .font(CFFont.medium(13))
+                            .foregroundColor(Color(hex: "#4A6080"))
+                        Spacer()
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: "#B0BECC"))
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.vertical, 12)
+                    .background(Color.white)
+                    .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
                 }
 
-                CFPrimaryButton("Continue") {
-                    if appointmentVM.selectedDoctor != nil { showTimeSlots = true }
+                // ── Doctor list ────────────────────────────────────
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        if filteredDoctors.isEmpty {
+                            VStack(spacing: 16) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 40))
+                                    .foregroundColor(Color(hex: "#C0CCDD"))
+                                Text("No doctors found")
+                                    .font(CFFont.semibold(16))
+                                    .foregroundColor(Color(hex: "#8A9BB0"))
+                                Text("Try a different specialty")
+                                    .font(CFFont.regular(13))
+                                    .foregroundColor(Color(hex: "#B0BECC"))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 60)
+                        } else {
+                            ForEach(Array(filteredDoctors.enumerated()), id: \.element.id) { idx, doctor in
+                                ModernDoctorCard(
+                                    doctor:     doctor,
+                                    isSelected: appointmentVM.selectedDoctor?.id == doctor.id,
+                                    onTap:  { showDoctorProfile = doctor },
+                                    onBook: {
+                                        appointmentVM.selectedDoctor = doctor
+                                        showTimeSlots = true
+                                    }
+                                )
+                                .opacity(listVisible ? 1 : 0)
+                                .offset(y: listVisible ? 0 : 18)
+                                .animation(
+                                    .spring(response: 0.45, dampingFraction: 0.8)
+                                        .delay(Double(idx) * 0.06),
+                                    value: listVisible
+                                )
+                            }
+                        }
+                        Spacer().frame(height: 100)
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, CFSpacing.md)
                 }
-                .padding(.horizontal, CFSpacing.md).padding(.bottom, 48)
+
+                // ── Continue button ────────────────────────────────
+                VStack(spacing: 0) {
+                    Divider()
+                    CFPrimaryButton(
+                        appointmentVM.selectedDoctor == nil
+                            ? "Select a Doctor to Continue"
+                            : "Continue with \(appointmentVM.selectedDoctor!.name.components(separatedBy: " ").prefix(3).joined(separator: " "))"
+                    ) {
+                        if appointmentVM.selectedDoctor != nil { showTimeSlots = true }
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, CFSpacing.md)
+                    .padding(.bottom, 36)
+                    .disabled(appointmentVM.selectedDoctor == nil)
+                    .opacity(appointmentVM.selectedDoctor == nil ? 0.6 : 1)
+                }
+                .background(Color.white)
             }
+        }
+        .navigationBarHidden(true)
+        .onAppear {
+            // If locked, pre-select the chip so toggling back works correctly
+            if let locked = lockedSpecialty {
+                selectedSpecialty = locked
+            }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.1)) { chipsVisible = true }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.2)) { listVisible  = true }
         }
         .sheet(item: $showDoctorProfile) { doctor in
             DoctorProfileView(doctor: doctor) {
                 appointmentVM.selectedDoctor = doctor
                 showDoctorProfile = nil
-                showTimeSlots = true
+                showTimeSlots     = true
             }
         }
         .navigationDestination(isPresented: $showTimeSlots) {
@@ -219,35 +420,214 @@ struct SelectDoctorView: View {
                 .environmentObject(appState)
         }
     }
+
+    private func specialtyIcon(_ specialty: String) -> String {
+        switch specialty {
+        case "All":               return "square.grid.2x2.fill"
+        case "Cardiologist":      return "heart.fill"
+        case "General Physician": return "cross.case.fill"
+        case "Pediatrician":      return "figure.and.child.holdinghands"
+        case "Dermatologist":     return "allergens.fill"
+        case "Orthopedic":        return "figure.walk"
+        case "Neurologist":       return "brain.head.profile"
+        default:                  return "stethoscope"
+        }
+    }
 }
 
-// MARK: - Doctor List Card
-struct DoctorListCard: View {
-    let doctor: Doctor
-    let onTap:  () -> Void
-    let onBook: () -> Void
+// MARK: - Specialty Chip
+private struct SpecialtyChip: View {
+    let title:      String
+    let icon:       String
+    let isSelected: Bool
+    let onTap:      () -> Void
 
     var body: some View {
-        HStack(spacing: CFSpacing.md) {
-            DoctorAvatar(initials: doctor.initials, color: doctor.initialsColor, size: 50)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(doctor.name).font(CFFont.semibold(15)).foregroundColor(Color.cfTextDark)
-                Text(doctor.specialty).font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
-                if doctor.availableToday {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.cfGreen).frame(width: 6, height: 6)
-                        Text("Available Today").font(CFFont.regular(12)).foregroundColor(.cfGreen)
+        Button(action: onTap) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: isSelected ? 12 : 11, weight: .semibold))
+                Text(title)
+                    .font(CFFont.medium(13))
+            }
+            .foregroundColor(isSelected ? .white : Color(hex: "#4A6080"))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(
+                isSelected
+                    ? AnyView(LinearGradient(
+                        colors: [Color(hex: "#2D5BE3"), Color(hex: "#4B7BFF")],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                    : AnyView(Color.white)
+            )
+            .cornerRadius(CFRadius.pill)
+            .overlay(
+                RoundedRectangle(cornerRadius: CFRadius.pill)
+                    .stroke(isSelected ? Color.clear : Color(hex: "#DDE3EE"), lineWidth: 1.2)
+            )
+            .shadow(
+                color: isSelected ? Color.cfAccent.opacity(0.30) : Color.black.opacity(0.04),
+                radius: isSelected ? 6 : 2, y: isSelected ? 3 : 1
+            )
+            .scaleEffect(isSelected ? 1.03 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Modern Doctor Card
+private struct ModernDoctorCard: View {
+    let doctor:     Doctor
+    let isSelected: Bool
+    let onTap:      () -> Void
+    let onBook:     () -> Void
+
+    private var avatarBG: Color { Color(hex: doctor.initialsColor).opacity(0.15) }
+    private var avatarFG: Color { Color(hex: doctor.initialsColor) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
+
+                // Avatar
+                ZStack {
+                    Circle()
+                        .fill(avatarBG)
+                        .frame(width: 54, height: 54)
+                    Text(doctor.initials)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundColor(avatarFG)
+                }
+
+                // Info
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(doctor.name)
+                        .font(CFFont.semibold(15))
+                        .foregroundColor(Color(hex: "#1A2340"))
+
+                    // Specialty tag
+                    Text(doctor.specialty)
+                        .font(CFFont.medium(11))
+                        .foregroundColor(avatarFG)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(avatarBG)
+                        .cornerRadius(CFRadius.pill)
+
+                    // Rating + experience
+                    HStack(spacing: 10) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color(hex: "#F59E0B"))
+                            Text(String(format: "%.1f", doctor.rating))
+                                .font(CFFont.medium(12))
+                                .foregroundColor(Color(hex: "#4A6080"))
+                            Text("(\(doctor.reviewCount))")
+                                .font(CFFont.regular(11))
+                                .foregroundColor(Color(hex: "#9AAABB"))
+                        }
+                        HStack(spacing: 3) {
+                            Image(systemName: "briefcase.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color(hex: "#9AAABB"))
+                            Text("\(doctor.experience) yrs exp")
+                                .font(CFFont.regular(11))
+                                .foregroundColor(Color(hex: "#9AAABB"))
+                        }
                     }
-                } else {
-                    Text("Next available Nov 13").font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
+                }
+
+                Spacer()
+
+                // Fee + availability column
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text("Rs. \(doctor.consultationFee)")
+                        .font(CFFont.bold(14))
+                        .foregroundColor(Color.cfAccent)
+
+                    if doctor.availableToday {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.cfGreen)
+                                .frame(width: 6, height: 6)
+                            Text("Today")
+                                .font(CFFont.medium(11))
+                                .foregroundColor(Color.cfGreen)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.cfGreen.opacity(0.10))
+                        .cornerRadius(CFRadius.pill)
+                    } else {
+                        Text("Next: Nov 13")
+                            .font(CFFont.regular(11))
+                            .foregroundColor(Color(hex: "#9AAABB"))
+                    }
                 }
             }
-            Spacer()
-            Text("Rs. \(doctor.consultationFee)").font(CFFont.semibold(14)).foregroundColor(Color.cfAccent)
+            .padding(CFSpacing.md)
+
+            // Book button row
+            Divider()
+                .padding(.horizontal, CFSpacing.md)
+
+            HStack(spacing: 10) {
+                // View profile
+                Button(action: onTap) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 13))
+                        Text("View Profile")
+                            .font(CFFont.medium(13))
+                    }
+                    .foregroundColor(Color.cfAccent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(Color.cfAccent.opacity(0.07))
+                    .cornerRadius(CFRadius.md)
+                }
+                .buttonStyle(.plain)
+
+                // Book
+                Button(action: onBook) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "calendar.badge.plus")
+                            .font(.system(size: 13))
+                        Text("Book")
+                            .font(CFFont.semibold(13))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(hex: "#2D5BE3"), Color(hex: "#4B7BFF")],
+                            startPoint: .leading, endPoint: .trailing)
+                    )
+                    .cornerRadius(CFRadius.md)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, CFSpacing.md)
+            .padding(.vertical, 10)
         }
-        .padding(CFSpacing.md)
-        .background(Color.cfInputBG).cornerRadius(CFRadius.lg)
-        .onTapGesture(perform: onTap)
+        .background(Color.white)
+        .cornerRadius(CFRadius.lg)
+        .overlay(
+            RoundedRectangle(cornerRadius: CFRadius.lg)
+                .stroke(
+                    isSelected ? Color.cfAccent : Color(hex: "#E8EDF4"),
+                    lineWidth: isSelected ? 2 : 1
+                )
+        )
+        .shadow(
+            color: isSelected ? Color.cfAccent.opacity(0.18) : Color.black.opacity(0.04),
+            radius: isSelected ? 10 : 4, y: 2
+        )
+        .scaleEffect(isSelected ? 1.01 : 1.0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isSelected)
     }
 }
 
@@ -533,7 +913,14 @@ struct AppointmentConfirmationView: View {
     @EnvironmentObject var appointmentVM: AppointmentViewModel
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
-    @State private var showDirections = false
+
+    @State private var showDirections      = false
+    @State private var calendarAdded       = false
+    @State private var calendarDenied      = false
+    @State private var showCalendarToast   = false
+    @State private var calendarToastMsg    = ""
+    @State private var pulseCheck          = false
+    @State private var cardVisible         = false
 
     var body: some View {
         ZStack {
@@ -543,13 +930,20 @@ struct AppointmentConfirmationView: View {
                 VStack(spacing: CFSpacing.lg) {
                     Spacer().frame(height: 60)
 
-                    // ── Success icon ──────────────────────────────
+                    // ── Animated success icon ─────────────────────
                     ZStack {
-                        Circle().fill(Color.cfAccent.opacity(0.12)).frame(width: 140, height: 140)
-                        Circle().fill(Color.cfAccent.opacity(0.22)).frame(width: 105, height: 105)
+                        Circle()
+                            .fill(Color.cfAccent.opacity(0.10))
+                            .frame(width: pulseCheck ? 160 : 140, height: pulseCheck ? 160 : 140)
+                            .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: pulseCheck)
+                        Circle()
+                            .fill(Color.cfAccent.opacity(0.20))
+                            .frame(width: 110, height: 110)
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 64)).foregroundColor(.cfAccentLight)
+                            .font(.system(size: 64))
+                            .foregroundColor(.cfAccentLight)
                     }
+                    .onAppear { pulseCheck = true }
 
                     // ── Heading ───────────────────────────────────
                     VStack(spacing: 6) {
@@ -561,14 +955,30 @@ struct AppointmentConfirmationView: View {
                             .padding(.horizontal, CFSpacing.lg)
                     }
 
-                    // ── Appointment detail card ───────────────────
+                    // ── Detail card ───────────────────────────────
                     if let doctor = appointmentVM.selectedDoctor {
                         CFCard {
                             VStack(alignment: .leading, spacing: CFSpacing.md) {
-                                Text("Appointment Details")
-                                    .font(CFFont.semibold(16)).foregroundColor(.white)
+                                HStack {
+                                    Text("Appointment Details")
+                                        .font(CFFont.semibold(16)).foregroundColor(.white)
+                                    Spacer()
+                                    // Calendar badge if already added
+                                    if calendarAdded {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "calendar.badge.checkmark")
+                                                .font(.system(size: 12, weight: .semibold))
+                                            Text("In Calendar")
+                                                .font(CFFont.medium(11))
+                                        }
+                                        .foregroundColor(Color.cfGreen)
+                                        .padding(.horizontal, 8).padding(.vertical, 4)
+                                        .background(Color.cfGreen.opacity(0.12))
+                                        .cornerRadius(CFRadius.pill)
+                                        .transition(.scale.combined(with: .opacity))
+                                    }
+                                }
 
-                                // Doctor row
                                 HStack(spacing: CFSpacing.sm) {
                                     DoctorAvatar(initials: doctor.initials,
                                                  color: doctor.initialsColor, size: 48)
@@ -599,15 +1009,19 @@ struct AppointmentConfirmationView: View {
                             }
                         }
                         .padding(.horizontal, CFSpacing.md)
+                        .opacity(cardVisible ? 1 : 0)
+                        .offset(y: cardVisible ? 0 : 24)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.2), value: cardVisible)
                     }
 
                     // ── QR code ───────────────────────────────────
                     VStack(spacing: CFSpacing.sm) {
                         ZStack {
                             RoundedRectangle(cornerRadius: CFRadius.md)
-                                .fill(Color.white).frame(width: 110, height: 110)
+                                .fill(Color.white).frame(width: 120, height: 120)
+                                .shadow(color: Color.black.opacity(0.12), radius: 8, y: 4)
                             Image(systemName: "qrcode")
-                                .font(.system(size: 70)).foregroundColor(Color.cfTextDark)
+                                .font(.system(size: 76)).foregroundColor(Color.cfTextDark)
                         }
                         Text("Show this QR code at check-in")
                             .font(CFFont.regular(13)).foregroundColor(.cfTextSecondary)
@@ -616,13 +1030,13 @@ struct AppointmentConfirmationView: View {
                     // ── Action buttons ────────────────────────────
                     VStack(spacing: CFSpacing.md) {
 
-                        // View My Appointments → pops entire booking stack, then jumps to Appointments tab
+                        // ① View My Appointments
                         CFPrimaryButton("View My Appointments") {
-                            appState.appointmentsNavigationPath = NavigationPath()
-                            appState.selectedTab = 1
+                            // Push appointments list into Services tab stack
+                            appState.servicesNavigationPath.append("appointments")
                         }
 
-                        // Get Directions → navigates to directions screen
+                        // ② Get Directions
                         Button { showDirections = true } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "map.fill").font(.system(size: 15))
@@ -632,32 +1046,152 @@ struct AppointmentConfirmationView: View {
                             .frame(maxWidth: .infinity).frame(height: 52)
                             .background(Color.cfAccent.opacity(0.15))
                             .cornerRadius(CFRadius.pill)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: CFRadius.pill)
-                                    .stroke(Color.cfAccentLight, lineWidth: 1.5)
-                            )
+                            .overlay(RoundedRectangle(cornerRadius: CFRadius.pill)
+                                .stroke(Color.cfAccentLight, lineWidth: 1.5))
                         }
 
-                        // Add to Calendar
-                        Button {} label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "calendar.badge.plus")
-                                Text("Add to Calendar")
+                        // ③ Add to Calendar
+                        Button {
+                            addToCalendar()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: calendarAdded
+                                      ? "calendar.badge.checkmark"
+                                      : "calendar.badge.plus")
+                                    .font(.system(size: 15))
+                                Text(calendarAdded ? "Added to Calendar" : "Add to Calendar")
+                                    .font(CFFont.semibold(15))
                             }
-                            .font(CFFont.medium(14)).foregroundColor(.cfTextSecondary)
+                            .foregroundColor(calendarAdded ? Color.cfGreen : Color.cfAccentLight)
+                            .frame(maxWidth: .infinity).frame(height: 52)
+                            .background(
+                                (calendarAdded ? Color.cfGreen : Color.cfAccentLight).opacity(0.10)
+                            )
+                            .cornerRadius(CFRadius.pill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CFRadius.pill)
+                                    .stroke(
+                                        calendarAdded ? Color.cfGreen : Color.cfAccentLight,
+                                        lineWidth: 1.5
+                                    )
+                            )
+                            .animation(.spring(response: 0.35, dampingFraction: 0.75), value: calendarAdded)
                         }
+                        .disabled(calendarAdded)
                     }
                     .padding(.horizontal, CFSpacing.md)
                     .padding(.bottom, 48)
                 }
             }
+
+            // ── Toast overlay ─────────────────────────────────────
+            if showCalendarToast {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 10) {
+                        Image(systemName: calendarDenied ? "calendar.badge.exclamationmark" : "calendar.badge.checkmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(calendarDenied ? Color.cfOrange : Color.cfGreen)
+                        Text(calendarToastMsg)
+                            .font(CFFont.medium(14))
+                            .foregroundColor(.white)
+                        Spacer()
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: CFRadius.lg)
+                            .fill(Color(hex: "#1A2B50"))
+                            .shadow(color: Color.black.opacity(0.25), radius: 12, y: 4)
+                    )
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.bottom, 100)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                .animation(.spring(response: 0.4, dampingFraction: 0.8), value: showCalendarToast)
+            }
         }
+        .navigationBarHidden(true)
+        .onAppear { cardVisible = true }
         .navigationDestination(isPresented: $showDirections) {
             AppointmentDirectionsView(
                 destination:     "Room 203 - General OPD",
                 doctorName:      appointmentVM.selectedDoctor?.name ?? "",
                 appointmentTime: appointmentVM.selectedTimeSlot?.time ?? ""
             )
+        }
+    }
+
+    // MARK: - EventKit calendar integration
+    private func addToCalendar() {
+        let store = EKEventStore()
+
+        let requestAccess: (@escaping (Bool, Error?) -> Void) -> Void = { completion in
+            if #available(iOS 17.0, *) {
+                store.requestFullAccessToEvents(completion: completion)
+            } else {
+                store.requestAccess(to: .event, completion: completion)
+            }
+        }
+
+        requestAccess { granted, _ in
+            DispatchQueue.main.async {
+                if granted {
+                    let event        = EKEvent(eventStore: store)
+                    event.title      = "Appointment – \(appointmentVM.selectedDoctor?.name ?? "Doctor")"
+                    event.notes      = "Token: A42 · Room 203 – General OPD\nConsultation Fee: Rs. \(appointmentVM.selectedDoctor?.consultationFee ?? 0)"
+                    event.location   = "Room 203 – General OPD"
+                    event.calendar   = store.defaultCalendarForNewEvents
+
+                    // Build the event start time from selectedDate + time slot string
+                    let base = appointmentVM.selectedDate
+                    let cal  = Calendar.current
+                    var comps = cal.dateComponents([.year, .month, .day], from: base)
+
+                    if let timeStr = appointmentVM.selectedTimeSlot?.time {
+                        let tf = DateFormatter()
+                        tf.dateFormat = "h:mm a"
+                        if let parsed = tf.date(from: timeStr) {
+                            let tc = cal.dateComponents([.hour, .minute], from: parsed)
+                            comps.hour   = tc.hour
+                            comps.minute = tc.minute
+                        }
+                    } else {
+                        comps.hour = 9; comps.minute = 0
+                    }
+
+                    event.startDate = cal.date(from: comps) ?? base
+                    event.endDate   = event.startDate.addingTimeInterval(30 * 60) // 30 min
+
+                    do {
+                        try store.save(event, span: .thisEvent)
+                        withAnimation {
+                            calendarAdded     = true
+                            calendarDenied    = false
+                            calendarToastMsg  = "Appointment saved to your calendar!"
+                            showCalendarToast = true
+                        }
+                        // Mark in view model so list badge shows
+                        appointmentVM.markLastBookingCalendarAdded()
+                    } catch {
+                        withAnimation {
+                            calendarDenied    = true
+                            calendarToastMsg  = "Could not save event. Please try manually."
+                            showCalendarToast = true
+                        }
+                    }
+                } else {
+                    withAnimation {
+                        calendarDenied    = true
+                        calendarToastMsg  = "Calendar access denied. Enable in Settings."
+                        showCalendarToast = true
+                    }
+                }
+                // Auto-dismiss toast after 3 s
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    withAnimation { showCalendarToast = false }
+                }
+            }
         }
     }
 }

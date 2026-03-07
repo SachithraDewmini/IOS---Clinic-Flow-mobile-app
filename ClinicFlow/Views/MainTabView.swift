@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct MainTabView: View {
-    @EnvironmentObject var appState: AppState
+    @EnvironmentObject var appState:     AppState
+    @EnvironmentObject var profileVM:    ProfileViewModel
     @StateObject private var homeVM        = HomeViewModel()
     @StateObject private var appointmentVM = AppointmentViewModel()
     @StateObject private var recordsVM     = RecordsViewModel()
-    @StateObject private var profileVM     = ProfileViewModel()
 
     var body: some View {
         TabView(selection: $appState.selectedTab) {
@@ -16,10 +16,21 @@ struct MainTabView: View {
                 .tabItem { Label("Home",     systemImage: "house.fill") }
                 .tag(0)
 
-            AppointmentsListView()
-                .environmentObject(appointmentVM)
-                .tabItem { Label("Services", systemImage: "calendar") }
-                .tag(1)
+            // ── Services tab → Service Selection → Check-in or Booking ─
+            NavigationStack(path: $appState.servicesNavigationPath) {
+                ServiceSelectionView()
+                    .environmentObject(appState)
+                    .environmentObject(appointmentVM)
+                    .navigationDestination(for: String.self) { route in
+                        if route == "appointments" {
+                            AppointmentsListContent(isStandalone: true)
+                                .environmentObject(appointmentVM)
+                                .environmentObject(appState)
+                        }
+                    }
+            }
+            .tabItem { Label("Services", systemImage: "calendar") }
+            .tag(1)
 
             // ── Progress tab → Visit Progress tracking screen ─────
             NavigationStack {

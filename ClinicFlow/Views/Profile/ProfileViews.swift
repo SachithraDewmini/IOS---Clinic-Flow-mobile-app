@@ -11,6 +11,14 @@ struct ProfileView: View {
     @State private var showSettings      = false
     @State private var showHelpSupport   = false
 
+    /// First letters of first + last name, e.g. "John Doe" → "JD"
+    private var initials: String {
+        let parts = profileVM.user.fullName
+            .split(separator: " ")
+            .compactMap { $0.first.map { String($0).uppercased() } }
+        return parts.prefix(2).joined()
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -18,47 +26,112 @@ struct ProfileView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
+
+                        // ── Top bar ───────────────────────────────
                         HStack {
                             Text("Profile")
                                 .font(CFFont.bold(22))
                                 .foregroundColor(.white)
                             Spacer()
                             Button { showEditProfile = true } label: {
-                                Text("Edit")
-                                    .font(CFFont.medium(15))
-                                    .foregroundColor(.cfAccentLight)
+                                HStack(spacing: 5) {
+                                    Image(systemName: "pencil")
+                                        .font(.system(size: 13, weight: .semibold))
+                                    Text("Edit")
+                                        .font(CFFont.medium(14))
+                                }
+                                .foregroundColor(.cfAccentLight)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.cfAccent.opacity(0.15))
+                                .cornerRadius(CFRadius.pill)
                             }
                         }
                         .padding(.horizontal, CFSpacing.md)
                         .padding(.top, 60)
+                        .padding(.bottom, CFSpacing.md)
 
-                        CFCard {
+                        // ── Profile hero card ─────────────────────
+                        VStack(spacing: CFSpacing.md) {
+
+                            // Avatar + name
                             HStack(spacing: CFSpacing.md) {
                                 ZStack {
                                     Circle()
                                         .fill(LinearGradient.cfAccentGradient)
                                         .frame(width: 70, height: 70)
-                                    Text("JD")
-                                        .font(CFFont.bold(24))
+                                    Text(initials.isEmpty ? "?" : initials)
+                                        .font(.system(size: 26, weight: .bold, design: .rounded))
                                         .foregroundColor(.white)
                                 }
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(profileVM.user.fullName)
-                                        .font(CFFont.bold(20))
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(profileVM.user.fullName.isEmpty ? "—" : profileVM.user.fullName)
+                                        .font(CFFont.bold(19))
                                         .foregroundColor(.white)
-                                    Text(profileVM.user.email)
-                                        .font(CFFont.regular(13))
+                                    Label(profileVM.user.email.isEmpty ? "No email" : profileVM.user.email,
+                                          systemImage: "envelope.fill")
+                                        .font(CFFont.regular(12))
                                         .foregroundColor(.cfTextSecondary)
-                                    Text(profileVM.user.phone)
-                                        .font(CFFont.regular(13))
+                                    Label(profileVM.user.phone.isEmpty ? "No phone" : profileVM.user.phone,
+                                          systemImage: "phone.fill")
+                                        .font(CFFont.regular(12))
                                         .foregroundColor(.cfTextSecondary)
                                 }
                                 Spacer()
                             }
-                        }
-                        .padding(.horizontal, CFSpacing.md)
-                        .padding(.top, CFSpacing.lg)
 
+                            Divider().background(Color.cfDivider)
+
+                            // Info grid
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                                ProfileInfoChip(icon: "drop.fill",
+                                                label: "Blood Group",
+                                                value: profileVM.user.bloodGroup.isEmpty ? "—" : profileVM.user.bloodGroup,
+                                                color: .cfRed)
+                                ProfileInfoChip(icon: "calendar",
+                                                label: "Date of Birth",
+                                                value: profileVM.user.dateOfBirth.isEmpty ? "—" : profileVM.user.dateOfBirth,
+                                                color: .cfTeal)
+                                ProfileInfoChip(icon: "creditcard.fill",
+                                                label: "NIC / Passport",
+                                                value: profileVM.user.nicPassport.isEmpty ? "—" : profileVM.user.nicPassport,
+                                                color: Color(hex: "#8B5CF6"))
+                                ProfileInfoChip(icon: "person.2.fill",
+                                                label: "Family Members",
+                                                value: "\(profileVM.familyMembers.count)",
+                                                color: .cfAccentLight)
+                            }
+
+                            // Emergency contact (full width if filled)
+                            if !profileVM.user.emergencyContactName.isEmpty {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "staroflife.fill")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(.cfOrange)
+                                        .frame(width: 20)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Emergency Contact")
+                                            .font(CFFont.regular(11))
+                                            .foregroundColor(.cfTextSecondary)
+                                        Text("\(profileVM.user.emergencyContactName)  ·  \(profileVM.user.emergencyContactPhone)")
+                                            .font(CFFont.medium(13))
+                                            .foregroundColor(.white)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(12)
+                                .background(Color.cfOrange.opacity(0.08))
+                                .cornerRadius(CFRadius.md)
+                                .overlay(RoundedRectangle(cornerRadius: CFRadius.md)
+                                    .stroke(Color.cfOrange.opacity(0.18), lineWidth: 1))
+                            }
+                        }
+                        .padding(CFSpacing.md)
+                        .background(Color.cfCardBG)
+                        .cornerRadius(CFRadius.lg)
+                        .padding(.horizontal, CFSpacing.md)
+
+                        // ── Menu items ────────────────────────────
                         VStack(spacing: 1) {
                             ProfileMenuItem(icon: "person.2.fill",           title: "Family Members")  { showFamilyMembers = true }
                             ProfileMenuItem(icon: "gearshape.fill",          title: "Settings")        { showSettings      = true }
@@ -86,16 +159,53 @@ struct ProfileView: View {
                     }
                 }
             }
-            .navigationDestination(isPresented: $showEditProfile)   { EditProfileView().environmentObject(profileVM)   }
+            .navigationDestination(isPresented: $showEditProfile) {
+                EditProfileView()
+                    .environmentObject(profileVM)
+            }
             .navigationDestination(isPresented: $showFamilyMembers) {
                 FamilyMembersView()
                     .environmentObject(profileVM)
                     .environmentObject(appointmentVM)
                     .environmentObject(appState)
             }
-            .navigationDestination(isPresented: $showSettings)      { SettingsView().environmentObject(profileVM)      }
-            .navigationDestination(isPresented: $showHelpSupport)   { HelpSupportView()                                }
+            .navigationDestination(isPresented: $showSettings)    { SettingsView().environmentObject(profileVM) }
+            .navigationDestination(isPresented: $showHelpSupport) { HelpSupportView() }
         }
+    }
+}
+
+// MARK: - Profile Info Chip
+private struct ProfileInfoChip: View {
+    let icon:  String
+    let label: String
+    let value: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(color)
+                .frame(width: 28, height: 28)
+                .background(color.opacity(0.12))
+                .cornerRadius(7)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(CFFont.regular(10))
+                    .foregroundColor(.cfTextSecondary)
+                Text(value)
+                    .font(CFFont.semibold(13))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(10)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(CFRadius.md)
+        .overlay(RoundedRectangle(cornerRadius: CFRadius.md)
+            .stroke(Color.white.opacity(0.07), lineWidth: 1))
     }
 }
 
@@ -128,11 +238,13 @@ struct ProfileMenuItem: View {
 struct EditProfileView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var profileVM: ProfileViewModel
+
     @State private var fullName       = ""
     @State private var email          = ""
     @State private var phone          = ""
     @State private var dob            = ""
     @State private var bloodGroup     = "O+"
+    @State private var nicPassport    = ""
     @State private var emergencyName  = ""
     @State private var emergencyPhone = ""
 
@@ -155,9 +267,10 @@ struct EditProfileView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: CFSpacing.md) {
                         CFTextField(placeholder: "Full Name",    text: $fullName)
-                        CFTextField(placeholder: "Email",        text: $email, keyboardType: .emailAddress)
-                        CFTextField(placeholder: "Phone Number", text: $phone, keyboardType: .phonePad)
-                        CFTextField(placeholder: "Date of Birth",text: $dob)
+                        CFTextField(placeholder: "Email",        text: $email,        keyboardType: .emailAddress)
+                        CFTextField(placeholder: "Phone Number", text: $phone,        keyboardType: .phonePad)
+                        CFTextField(placeholder: "Date of Birth (yyyy-MM-dd)", text: $dob)
+                        CFTextField(placeholder: "NIC / Passport Number",     text: $nicPassport)
 
                         HStack {
                             Text("Blood Group")
@@ -181,6 +294,15 @@ struct EditProfileView: View {
                 }
 
                 CFPrimaryButton("Save Changes") {
+                    // Write edits back into the VM (which persists via authVM)
+                    profileVM.user.fullName              = fullName
+                    profileVM.user.email                 = email
+                    profileVM.user.phone                 = phone
+                    profileVM.user.dateOfBirth           = dob
+                    profileVM.user.bloodGroup            = bloodGroup
+                    profileVM.user.nicPassport           = nicPassport
+                    profileVM.user.emergencyContactName  = emergencyName
+                    profileVM.user.emergencyContactPhone = emergencyPhone
                     profileVM.saveChanges()
                     dismiss()
                 }
@@ -189,10 +311,14 @@ struct EditProfileView: View {
             }
         }
         .onAppear {
-            fullName   = profileVM.user.fullName
-            email      = profileVM.user.email
-            phone      = profileVM.user.phone
-            bloodGroup = profileVM.user.bloodGroup
+            fullName       = profileVM.user.fullName
+            email          = profileVM.user.email
+            phone          = profileVM.user.phone
+            dob            = profileVM.user.dateOfBirth
+            bloodGroup     = profileVM.user.bloodGroup.isEmpty ? "O+" : profileVM.user.bloodGroup
+            nicPassport    = profileVM.user.nicPassport
+            emergencyName  = profileVM.user.emergencyContactName
+            emergencyPhone = profileVM.user.emergencyContactPhone
         }
     }
 }
@@ -548,10 +674,11 @@ struct FamilyMemberDetailSheet: View {
                             // ── BOOK APPOINTMENT ───────────────────
                             Button {
                                 // Reset VM state so booking starts fresh
-                                appointmentVM.selectedDoctor   = nil
-                                appointmentVM.selectedDate     = Date()
-                                appointmentVM.selectedTimeSlot = nil
+                                appointmentVM.selectedDoctor    = nil
+                                appointmentVM.selectedDate      = Date()
+                                appointmentVM.selectedTimeSlot  = nil
                                 appointmentVM.generateTimeSlots()
+                                appointmentVM.bookingServiceName = ""   // no service filter
                                 // Store who we're booking for (picked up in BookAppointmentView header)
                                 appointmentVM.bookingForName = member.name
                                 showBooking = true
