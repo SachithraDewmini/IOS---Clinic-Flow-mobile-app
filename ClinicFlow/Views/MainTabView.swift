@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainTabView: View {
     @EnvironmentObject var appState:     AppState
+    @EnvironmentObject var authVM:       AuthViewModel
     @EnvironmentObject var profileVM:    ProfileViewModel
     @StateObject private var homeVM        = HomeViewModel()
     @StateObject private var appointmentVM = AppointmentViewModel()
@@ -35,6 +36,8 @@ struct MainTabView: View {
             // ── Progress tab → Visit Progress tracking screen ─────
             NavigationStack {
                 VisitProgressView(isTabRoot: true)
+                    .environmentObject(authVM)
+                    .environmentObject(appointmentVM)
             }
             .tabItem { Label("Progress", systemImage: "clock.fill") }
             .tag(2)

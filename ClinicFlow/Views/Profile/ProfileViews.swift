@@ -320,6 +320,7 @@ struct EditProfileView: View {
             emergencyName  = profileVM.user.emergencyContactName
             emergencyPhone = profileVM.user.emergencyContactPhone
         }
+        .navigationBarHidden(true)
     }
 }
 
@@ -1081,6 +1082,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .navigationBarHidden(true)
     }
 }
 
@@ -1193,6 +1195,7 @@ struct HelpSupportView: View {
                 }
             }
         }
+        .navigationBarHidden(true)
     }
 }
 

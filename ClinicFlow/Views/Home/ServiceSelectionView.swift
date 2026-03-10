@@ -401,13 +401,14 @@ struct CheckInTypeView: View {
             }
         }
         .navigationDestination(isPresented: $showPatientInfo) {
-            PatientInfoView().environmentObject(appState)
+            PatientInfoView(serviceName: service.name).environmentObject(appState)
         }
         .navigationDestination(isPresented: $showBooking) {
-            BookAppointmentView()
+            BookAppointmentView(initialSpecialty: service.doctorSpecialty)
                 .environmentObject(appointmentVM)
                 .environmentObject(appState)
         }
+        .navigationBarHidden(true)
     }
 }
 
@@ -462,12 +463,15 @@ struct CheckInTypeCard: View {
 struct PatientInfoView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var appState: AppState
-    @State private var fullName    = ""
-    @State private var phone       = ""
-    @State private var nic         = ""
-    @State private var dob         = ""
-    @State private var serviceType = "General OPD"
-    @State private var complaint   = ""
+
+    /// Service name passed from CheckInTypeView — no need to show a picker
+    var serviceName: String = "General OPD"
+
+    @State private var fullName  = ""
+    @State private var phone     = ""
+    @State private var nic       = ""
+    @State private var dob       = ""
+    @State private var complaint = ""
     @State private var showTokenGenerated = false
 
     var body: some View {
@@ -476,9 +480,25 @@ struct PatientInfoView: View {
             VStack(spacing: 0) {
                 ZStack {
                     LinearGradient.cfPrimaryGradient
-                    VStack { CFNavBar(title: "Patient Details", isDark: true, onBack: { dismiss() }); Spacer() }
+                    VStack {
+                        CFNavBar(title: "Patient Details", isDark: true, onBack: { dismiss() })
+                        // Show the pre-selected service as a read-only info row
+                        HStack(spacing: 6) {
+                            Image(systemName: "cross.case.fill")
+                                .font(.system(size: 11))
+                                .foregroundColor(.white.opacity(0.8))
+                            Text(serviceName)
+                                .font(CFFont.medium(13))
+                                .foregroundColor(.white.opacity(0.9))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(Color.white.opacity(0.15))
+                        .cornerRadius(CFRadius.pill)
+                        .padding(.bottom, 10)
+                        Spacer()
+                    }
                 }
-                .frame(height: 80)
+                .frame(height: 110)
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: CFSpacing.md) {
@@ -486,17 +506,6 @@ struct PatientInfoView: View {
                         CFTextField(placeholder: "Phone Number",               text: $phone,    keyboardType: .phonePad)
                         CFTextField(placeholder: "NIC / Passport",             text: $nic)
                         CFTextField(placeholder: "Date of Birth (mm/dd/yyyy)", text: $dob)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Service Type").font(CFFont.medium(13)).foregroundColor(.cfTextSecondary)
-                            HStack {
-                                Text(serviceType).font(CFFont.regular(15)).foregroundColor(Color.cfTextDark)
-                                Spacer()
-                                Image(systemName: "chevron.down").foregroundColor(.cfTextSecondary)
-                            }
-                            .padding(.horizontal, 16).frame(height: 50)
-                            .background(Color.cfInputBG).cornerRadius(CFRadius.md)
-                        }
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Chief Complaint (Optional)").font(CFFont.medium(13)).foregroundColor(.cfTextSecondary)
@@ -514,12 +523,13 @@ struct PatientInfoView: View {
         }
         .navigationDestination(isPresented: $showTokenGenerated) {
             QueueTokenGeneratedView(
-                serviceName: serviceType,
+                serviceName: serviceName,
                 checkInTime: {
                     let f = DateFormatter(); f.timeStyle = .short; return f.string(from: Date())
                 }()
             )
         }
+        .navigationBarHidden(true)
     }
 }
 

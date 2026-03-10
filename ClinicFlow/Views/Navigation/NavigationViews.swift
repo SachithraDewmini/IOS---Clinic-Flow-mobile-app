@@ -106,7 +106,6 @@ struct NavigationGuideView: View {
     }
 }
 
-// MARK: - Clinic Map View
 // MARK: - Department Model
 struct Department: Identifiable {
     let id = UUID()
@@ -125,14 +124,18 @@ struct ClinicMapView: View {
     @State private var selectedDept: Department? = nil
     @State private var showDetail        = false
     @State private var showNavigation    = false
+    @State private var selectedFloor     = "All"
+    @State private var animateIn         = false
     @FocusState private var searchFocused: Bool
 
+    let floors = ["All", "Ground", "Floor 1", "Floor 2", "Floor 3"]
+
     let allDepartments: [Department] = [
-        Department(name: "General OPD",  icon: "cross.circle.fill",   color: .cfAccent,      floor: "Floor 1", room: "Room 101", description: "Walk-in general consultations. No appointment needed."),
-        Department(name: "Laboratory",   icon: "flask.fill",           color: .cfTeal,        floor: "Floor 1", room: "Room 115", description: "Blood tests, urinalysis, and diagnostic lab work."),
-        Department(name: "Pharmacy",     icon: "pills.fill",           color: .cfGreen,       floor: "Ground",  room: "Room G02", description: "Prescription pickup and over-the-counter medicines."),
-        Department(name: "Emergency",    icon: "cross.fill",           color: .cfRed,         floor: "Ground",  room: "Room G01", description: "24/7 emergency care. Always open."),
-        Department(name: "Cardiology",   icon: "heart.fill",           color: .cfRed,         floor: "Floor 2", room: "Room 203", description: "Heart and cardiovascular specialist consultations."),
+        Department(name: "General OPD",  icon: "cross.circle.fill",   color: Color(hex: "#4B7BFF"), floor: "Floor 1", room: "Room 101", description: "Walk-in general consultations. No appointment needed."),
+        Department(name: "Laboratory",   icon: "flask.fill",           color: Color(hex: "#00C6B8"), floor: "Floor 1", room: "Room 115", description: "Blood tests, urinalysis, and diagnostic lab work."),
+        Department(name: "Pharmacy",     icon: "pills.fill",           color: Color(hex: "#2ECC71"), floor: "Ground",  room: "Room G02", description: "Prescription pickup and over-the-counter medicines."),
+        Department(name: "Emergency",    icon: "cross.fill",           color: Color(hex: "#E74C3C"), floor: "Ground",  room: "Room G01", description: "24/7 emergency care. Always open."),
+        Department(name: "Cardiology",   icon: "heart.fill",           color: Color(hex: "#E74C3C"), floor: "Floor 2", room: "Room 203", description: "Heart and cardiovascular specialist consultations."),
         Department(name: "Neurology",    icon: "brain.head.profile",   color: Color(hex: "#9B59B6"), floor: "Floor 2", room: "Room 210", description: "Brain, spine, and nervous system specialist care."),
         Department(name: "Orthopedics",  icon: "figure.walk",          color: Color(hex: "#3498DB"), floor: "Floor 3", room: "Room 305", description: "Bone, joint, and muscle specialist consultations."),
         Department(name: "Pediatrics",   icon: "figure.child",         color: Color(hex: "#F39C12"), floor: "Floor 2", room: "Room 215", description: "Child health and development specialist care."),
@@ -140,224 +143,315 @@ struct ClinicMapView: View {
     ]
 
     let quickNavNames = ["General OPD", "Laboratory", "Pharmacy", "Emergency"]
+    var quickNavDepts: [Department] { allDepartments.filter { quickNavNames.contains($0.name) } }
 
-    var quickNavDepts: [Department] {
-        allDepartments.filter { quickNavNames.contains($0.name) }
-    }
-
-    var searchResults: [Department] {
-        guard !searchText.isEmpty else { return [] }
-        return allDepartments.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) ||
-            $0.room.localizedCaseInsensitiveContains(searchText) ||
-            $0.floor.localizedCaseInsensitiveContains(searchText)
+    var filteredDepts: [Department] {
+        var list = selectedFloor == "All" ? allDepartments : allDepartments.filter { $0.floor == selectedFloor }
+        if !searchText.isEmpty {
+            list = list.filter {
+                $0.name.localizedCaseInsensitiveContains(searchText) ||
+                $0.room.localizedCaseInsensitiveContains(searchText)
+            }
         }
+        return list
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+                Color(hex: "#080F1E").ignoresSafeArea()
+
+                // Ambient orbs
+                GeometryReader { geo in
+                    Circle().fill(Color(hex: "#4B7BFF").opacity(0.18)).frame(width: 300, height: 300)
+                        .blur(radius: 90).offset(x: geo.size.width - 100, y: -50)
+                    Circle().fill(Color(hex: "#00C6B8").opacity(0.12)).frame(width: 250, height: 250)
+                        .blur(radius: 80).offset(x: -50, y: 400)
+                }.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    CFNavBar(title: "Clinic Map", onBack: { dismiss() })
-
-                    // ── Search Bar ──────────────────────────────
+                    // ── Header ───────────────────────────────────
                     HStack {
-                        Image(systemName: "magnifyingglass").foregroundColor(.cfTextSecondary)
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.white.opacity(0.08))
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(Color.white.opacity(0.10), lineWidth: 1))
+                        }
+                        Spacer()
+                        VStack(spacing: 2) {
+                            Text("Clinic Map")
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
+                            Text("Find your way around")
+                                .font(CFFont.regular(12))
+                                .foregroundColor(.cfTextSecondary)
+                        }
+                        Spacer()
+                        // You are here badge
+                        HStack(spacing: 4) {
+                            Circle().fill(Color(hex: "#2ECC71")).frame(width: 7, height: 7)
+                            Text("Main Lobby")
+                                .font(CFFont.medium(11))
+                                .foregroundColor(Color(hex: "#2ECC71"))
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Color(hex: "#2ECC71").opacity(0.12))
+                        .cornerRadius(CFRadius.pill)
+                        .overlay(Capsule().stroke(Color(hex: "#2ECC71").opacity(0.3), lineWidth: 1))
+                    }
+                    .padding(.horizontal, CFSpacing.md)
+                    .padding(.top, 60)
+                    .padding(.bottom, CFSpacing.md)
+
+                    // ── Search Bar ───────────────────────────────
+                    HStack(spacing: 12) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(Color(hex: "#4B7BFF"))
                         TextField("Search departments, rooms...", text: $searchText)
-                            .font(CFFont.regular(15))
-                            .foregroundColor(.white)
+                            .font(CFFont.regular(15)).foregroundColor(.white)
                             .focused($searchFocused)
                         if !searchText.isEmpty {
                             Button { searchText = ""; searchFocused = false } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.cfTextSecondary)
+                                Image(systemName: "xmark.circle.fill").foregroundColor(.cfTextSecondary)
                             }
                         }
                     }
                     .padding(.horizontal, CFSpacing.md)
-                    .frame(height: 48)
-                    .background(Color.cfDivider)
-                    .cornerRadius(CFRadius.md)
+                    .frame(height: 50)
+                    .background(
+                        RoundedRectangle(cornerRadius: CFRadius.xl)
+                            .fill(Color.white.opacity(0.06))
+                            .overlay(RoundedRectangle(cornerRadius: CFRadius.xl).stroke(Color.white.opacity(0.10), lineWidth: 1))
+                    )
                     .padding(.horizontal, CFSpacing.md)
-                    .padding(.bottom, CFSpacing.md)
+                    .padding(.bottom, CFSpacing.sm)
 
-                    if !searchResults.isEmpty {
-                        // ── Search Results ──────────────────────
-                        ScrollView(showsIndicators: false) {
-                            VStack(spacing: 1) {
-                                ForEach(searchResults) { dept in
-                                    Button {
-                                        selectedDept = dept
-                                        showDetail   = true
-                                        searchFocused = false
-                                    } label: {
-                                        HStack(spacing: CFSpacing.md) {
-                                            Image(systemName: dept.icon)
-                                                .font(.system(size: 16))
-                                                .foregroundColor(dept.color)
-                                                .frame(width: 36, height: 36)
-                                                .background(dept.color.opacity(0.15))
-                                                .cornerRadius(CFRadius.sm)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(dept.name)
-                                                    .font(CFFont.semibold(14))
-                                                    .foregroundColor(.white)
-                                                Text("\(dept.floor) · \(dept.room)")
-                                                    .font(CFFont.regular(12))
-                                                    .foregroundColor(.cfTextSecondary)
-                                            }
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .font(.system(size: 12))
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: CFSpacing.lg) {
+
+                            // ── Floor Plan Visual ─────────────────
+                            ZStack {
+                                RoundedRectangle(cornerRadius: CFRadius.xl)
+                                    .fill(Color.white.opacity(0.04))
+                                    .overlay(RoundedRectangle(cornerRadius: CFRadius.xl).stroke(Color.white.opacity(0.08), lineWidth: 1))
+
+                                // Grid pattern
+                                Canvas { ctx, size in
+                                    let sp: CGFloat = 24
+                                    var x: CGFloat = 0
+                                    while x < size.width {
+                                        var y: CGFloat = 0
+                                        while y < size.height {
+                                            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.5, height: 1.5)),
+                                                     with: .color(.white.opacity(0.05)))
+                                            y += sp
+                                        }
+                                        x += sp
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: CFRadius.xl))
+
+                                // Room blocks
+                                ZStack {
+                                    // Floor corridors
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.white.opacity(0.04))
+                                        .frame(width: 260, height: 8)
+                                        .offset(y: 20)
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.white.opacity(0.04))
+                                        .frame(width: 8, height: 140)
+                                        .offset(x: 0, y: -10)
+
+                                    // Department pins on the map
+                                    CMMapPin(dept: allDepartments[4], offset: CGSize(width: -90, height: -50)) { d in selectedDept = d; showDetail = true }
+                                    CMMapPin(dept: allDepartments[0], offset: CGSize(width: 60,  height: -50)) { d in selectedDept = d; showDetail = true }
+                                    CMMapPin(dept: allDepartments[1], offset: CGSize(width: 100, height: 30))  { d in selectedDept = d; showDetail = true }
+                                    CMMapPin(dept: allDepartments[3], offset: CGSize(width: -90, height: 50))  { d in selectedDept = d; showDetail = true }
+
+                                    // You are here marker
+                                    VStack(spacing: 4) {
+                                        ZStack {
+                                            Circle().fill(Color(hex: "#4B7BFF").opacity(0.25)).frame(width: 34, height: 34)
+                                            Circle().fill(Color(hex: "#4B7BFF")).frame(width: 18, height: 18)
+                                            Circle().fill(.white).frame(width: 8, height: 8)
+                                        }
+                                        Text("You are here")
+                                            .font(CFFont.medium(9))
+                                            .foregroundColor(Color(hex: "#4B7BFF"))
+                                    }
+                                    .offset(x: -10, y: 30)
+                                }
+
+                                // Top-right floor badge
+                                VStack {
+                                    HStack {
+                                        Spacer()
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "building.2")
+                                                .font(.system(size: 10))
+                                                .foregroundColor(.cfTextSecondary)
+                                            Text("4 Floors")
+                                                .font(CFFont.regular(11))
                                                 .foregroundColor(.cfTextSecondary)
                                         }
-                                        .padding(.horizontal, CFSpacing.md)
-                                        .padding(.vertical, CFSpacing.sm)
-                                        .background(Color.cfCardBG)
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Color.white.opacity(0.08))
+                                        .cornerRadius(CFRadius.pill)
+                                        .padding(12)
                                     }
+                                    Spacer()
                                 }
                             }
-                            .cornerRadius(CFRadius.lg)
+                            .frame(height: 220)
                             .padding(.horizontal, CFSpacing.md)
-                        }
-                    } else {
-                        ScrollView(showsIndicators: false) {
-                            VStack(spacing: CFSpacing.md) {
 
-                                // ── Map Placeholder ─────────────────────
-                                ZStack {
-                                    Color.cfCardBG
-                                    Image(systemName: "map.fill")
-                                        .font(.system(size: 80))
-                                        .foregroundColor(.cfDivider)
-
-                                    // Map department tap zones
-                                    VStack {
-                                        HStack {
-                                            Spacer()
-                                            MapDeptPin(dept: allDepartments[4]) { d in
-                                                selectedDept = d; showDetail = true
-                                            } // Cardiology
-                                        }
-                                        .padding(.top, 24).padding(.trailing, 24)
-                                        Spacer()
-                                        HStack {
-                                            MapDeptPin(dept: allDepartments[0]) { d in
-                                                selectedDept = d; showDetail = true
-                                            } // General OPD
-                                            Spacer()
-                                            MapDeptPin(dept: allDepartments[1]) { d in
-                                                selectedDept = d; showDetail = true
-                                            } // Laboratory
-                                        }
-                                        .padding(.bottom, 16).padding(.horizontal, 16)
-                                    }
-
-                                    // You are here
-                                    VStack {
-                                        Spacer()
-                                        HStack {
-                                            VStack(spacing: 2) {
-                                                Image(systemName: "location.circle.fill")
-                                                    .font(.system(size: 24))
-                                                    .foregroundColor(.cfAccent)
-                                                Text("You are here\nMain Lobby")
-                                                    .font(CFFont.regular(10))
-                                                    .foregroundColor(.cfTextSecondary)
-                                                    .multilineTextAlignment(.center)
-                                            }
-                                            .padding(CFSpacing.sm)
-                                            .background(Color.cfCardBG)
-                                            .cornerRadius(CFRadius.sm)
-                                            Spacer()
-                                        }
-                                        .padding()
-                                    }
+                            // ── Quick Nav ─────────────────────────
+                            VStack(alignment: .leading, spacing: CFSpacing.sm) {
+                                HStack(spacing: 8) {
+                                    Rectangle().fill(Color(hex: "#4B7BFF")).frame(width: 3, height: 16).cornerRadius(2)
+                                    Text("Quick Navigation").font(CFFont.semibold(16)).foregroundColor(.white)
                                 }
-                                .frame(height: 250)
-                                .cornerRadius(CFRadius.lg)
                                 .padding(.horizontal, CFSpacing.md)
 
-                                // ── Quick Navigation ────────────────────
-                                Text("Quick Navigation")
-                                    .font(CFFont.semibold(15))
-                                    .foregroundColor(.white)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, CFSpacing.md)
-
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: CFSpacing.sm) {
+                                HStack(spacing: CFSpacing.sm) {
                                     ForEach(quickNavDepts) { dept in
                                         Button {
-                                            selectedDept = dept
-                                            showDetail   = true
+                                            selectedDept = dept; showDetail = true
                                         } label: {
-                                            VStack(spacing: 6) {
-                                                Image(systemName: dept.icon)
-                                                    .font(.system(size: 20))
-                                                    .foregroundColor(dept.color)
-                                                    .frame(width: 44, height: 44)
-                                                    .background(dept.color.opacity(0.15))
-                                                    .cornerRadius(CFRadius.sm)
+                                            VStack(spacing: 8) {
+                                                ZStack {
+                                                    RoundedRectangle(cornerRadius: 14)
+                                                        .fill(dept.color.opacity(0.15))
+                                                        .frame(width: 52, height: 52)
+                                                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(dept.color.opacity(0.3), lineWidth: 1))
+                                                    Image(systemName: dept.icon)
+                                                        .font(.system(size: 20, weight: .semibold))
+                                                        .foregroundColor(dept.color)
+                                                }
                                                 Text(dept.name)
-                                                    .font(CFFont.regular(11))
-                                                    .foregroundColor(.cfTextSecondary)
+                                                    .font(CFFont.medium(11))
+                                                    .foregroundColor(.white)
                                                     .multilineTextAlignment(.center)
+                                                Text(dept.room)
+                                                    .font(CFFont.regular(10))
+                                                    .foregroundColor(.cfTextSecondary)
                                             }
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 12)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: CFRadius.lg)
+                                                    .fill(Color.white.opacity(0.04))
+                                                    .overlay(RoundedRectangle(cornerRadius: CFRadius.lg).stroke(dept.color.opacity(0.15), lineWidth: 1))
+                                            )
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                                 .padding(.horizontal, CFSpacing.md)
+                            }
 
-                                // ── All Departments ─────────────────────
-                                Text("All Departments")
-                                    .font(CFFont.semibold(15))
-                                    .foregroundColor(.white)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, CFSpacing.md)
-                                    .padding(.top, CFSpacing.sm)
+                            // ── Floor filter pills ────────────────
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(floors, id: \.self) { floor in
+                                        Button { withAnimation(.easeInOut(duration: 0.2)) { selectedFloor = floor } } label: {
+                                            Text(floor)
+                                                .font(CFFont.medium(13))
+                                                .foregroundColor(selectedFloor == floor ? .white : .cfTextSecondary)
+                                                .padding(.horizontal, 16).padding(.vertical, 8)
+                                                .background(
+                                                    Capsule().fill(selectedFloor == floor
+                                                        ? Color(hex: "#4B7BFF")
+                                                        : Color.white.opacity(0.06))
+                                                )
+                                                .overlay(
+                                                    Capsule().stroke(selectedFloor == floor
+                                                        ? Color.clear
+                                                        : Color.white.opacity(0.08), lineWidth: 1)
+                                                )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, CFSpacing.md)
+                            }
 
-                                VStack(spacing: 1) {
-                                    ForEach(allDepartments) { dept in
+                            // ── All Departments ───────────────────
+                            VStack(alignment: .leading, spacing: CFSpacing.sm) {
+                                HStack(spacing: 8) {
+                                    Rectangle().fill(Color(hex: "#00C6B8")).frame(width: 3, height: 16).cornerRadius(2)
+                                    Text("All Departments")
+                                        .font(CFFont.semibold(16)).foregroundColor(.white)
+                                    Spacer()
+                                    Text("\(filteredDepts.count) depts")
+                                        .font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
+                                }
+                                .padding(.horizontal, CFSpacing.md)
+
+                                VStack(spacing: 8) {
+                                    ForEach(filteredDepts) { dept in
                                         Button {
-                                            selectedDept = dept
-                                            showDetail   = true
+                                            selectedDept = dept; showDetail = true
                                         } label: {
                                             HStack(spacing: CFSpacing.md) {
-                                                Image(systemName: dept.icon)
-                                                    .font(.system(size: 16))
-                                                    .foregroundColor(dept.color)
-                                                    .frame(width: 36, height: 36)
-                                                    .background(dept.color.opacity(0.15))
-                                                    .cornerRadius(CFRadius.sm)
-                                                VStack(alignment: .leading, spacing: 2) {
+                                                ZStack {
+                                                    RoundedRectangle(cornerRadius: 12)
+                                                        .fill(dept.color.opacity(0.15))
+                                                        .frame(width: 46, height: 46)
+                                                    Image(systemName: dept.icon)
+                                                        .font(.system(size: 18, weight: .semibold))
+                                                        .foregroundColor(dept.color)
+                                                }
+                                                VStack(alignment: .leading, spacing: 3) {
                                                     Text(dept.name)
-                                                        .font(CFFont.semibold(14))
-                                                        .foregroundColor(.white)
-                                                    Text("\(dept.floor) · \(dept.room)")
-                                                        .font(CFFont.regular(12))
-                                                        .foregroundColor(.cfTextSecondary)
+                                                        .font(CFFont.semibold(15)).foregroundColor(.white)
+                                                    Text("\(dept.floor)  ·  \(dept.room)")
+                                                        .font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
                                                 }
                                                 Spacer()
                                                 Image(systemName: "chevron.right")
-                                                    .font(.system(size: 12))
-                                                    .foregroundColor(.cfTextSecondary)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundColor(dept.color.opacity(0.7))
+                                                    .frame(width: 26, height: 26)
+                                                    .background(dept.color.opacity(0.10))
+                                                    .clipShape(Circle())
                                             }
-                                            .padding(.horizontal, CFSpacing.md)
-                                            .padding(.vertical, CFSpacing.sm)
-                                            .background(Color.cfCardBG)
+                                            .padding(CFSpacing.md)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: CFRadius.xl)
+                                                    .fill(Color.white.opacity(0.05))
+                                                    .overlay(RoundedRectangle(cornerRadius: CFRadius.xl).stroke(dept.color.opacity(0.15), lineWidth: 1))
+                                            )
+                                            // Left accent
+                                            .overlay(
+                                                HStack {
+                                                    RoundedRectangle(cornerRadius: 2)
+                                                        .fill(dept.color)
+                                                        .frame(width: 3).padding(.vertical, 14)
+                                                    Spacer()
+                                                }
+                                            )
+                                            .clipShape(RoundedRectangle(cornerRadius: CFRadius.xl))
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
-                                .cornerRadius(CFRadius.lg)
                                 .padding(.horizontal, CFSpacing.md)
-                                .padding(.bottom, 32)
                             }
+
+                            Spacer().frame(height: 40)
                         }
+                        .padding(.top, CFSpacing.sm)
                     }
                 }
             }
+            .navigationBarHidden(true)
             .sheet(isPresented: $showDetail) {
                 if let dept = selectedDept {
                     DepartmentDetailSheet(dept: dept, showNavigation: $showNavigation)
@@ -370,30 +464,33 @@ struct ClinicMapView: View {
     }
 }
 
-// MARK: - Map Department Pin
-struct MapDeptPin: View {
+// MARK: - Map Pin
+private struct CMMapPin: View {
     let dept: Department
+    let offset: CGSize
     let onTap: (Department) -> Void
 
     var body: some View {
         Button { onTap(dept) } label: {
             VStack(spacing: 2) {
-                Image(systemName: dept.icon)
-                    .font(.system(size: 12))
-                    .foregroundColor(.white)
-                    .frame(width: 28, height: 28)
-                    .background(dept.color)
-                    .cornerRadius(CFRadius.sm)
+                ZStack {
+                    Circle().fill(dept.color.opacity(0.25)).frame(width: 34, height: 34)
+                    Circle().fill(dept.color).frame(width: 26, height: 26)
+                    Image(systemName: dept.icon)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                }
                 Image(systemName: "arrowtriangle.down.fill")
-                    .font(.system(size: 6))
+                    .font(.system(size: 5))
                     .foregroundColor(dept.color)
-                    .offset(y: -2)
+                    .offset(y: -3)
             }
         }
+        .offset(offset)
     }
 }
 
-// MARK: - Department Detail Sheet
+// MARK: - Department Detail Sheet (redesigned)
 struct DepartmentDetailSheet: View {
     @Environment(\.dismiss) var dismiss
     let dept: Department
@@ -401,28 +498,31 @@ struct DepartmentDetailSheet: View {
 
     var body: some View {
         ZStack {
-            LinearGradient.cfPrimaryGradient.ignoresSafeArea()
+            Color(hex: "#080F1E").ignoresSafeArea()
+            Circle().fill(dept.color.opacity(0.18)).frame(width: 260, height: 260)
+                .blur(radius: 80).offset(x: 100, y: -80).ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Handle bar
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.cfDivider)
+                    .fill(Color.white.opacity(0.2))
                     .frame(width: 40, height: 4)
                     .padding(.top, CFSpacing.md)
 
                 VStack(spacing: CFSpacing.lg) {
-                    // Icon
-                    Image(systemName: dept.icon)
-                        .font(.system(size: 36))
-                        .foregroundColor(dept.color)
-                        .frame(width: 80, height: 80)
-                        .background(dept.color.opacity(0.15))
-                        .cornerRadius(CFRadius.xl)
-                        .padding(.top, CFSpacing.md)
+                    // Large icon
+                    ZStack {
+                        Circle().fill(dept.color.opacity(0.15)).frame(width: 90, height: 90)
+                            .overlay(Circle().stroke(dept.color.opacity(0.30), lineWidth: 1.5))
+                        Image(systemName: dept.icon)
+                            .font(.system(size: 38, weight: .semibold))
+                            .foregroundColor(dept.color)
+                    }
+                    .shadow(color: dept.color.opacity(0.3), radius: 20, y: 8)
+                    .padding(.top, CFSpacing.md)
 
-                    VStack(spacing: CFSpacing.sm) {
+                    VStack(spacing: 6) {
                         Text(dept.name)
-                            .font(CFFont.bold(22))
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
                             .foregroundColor(.white)
                         Text(dept.description)
                             .font(CFFont.regular(14))
@@ -431,26 +531,45 @@ struct DepartmentDetailSheet: View {
                             .padding(.horizontal, CFSpacing.lg)
                     }
 
-                    // Info rows
-                    CFCard {
-                        VStack(spacing: CFSpacing.sm) {
-                            InfoRow(label: "Location", value: dept.floor)
-                            InfoRow(label: "Room",     value: dept.room)
-                        }
+                    // Info cards
+                    HStack(spacing: CFSpacing.sm) {
+                        DeptInfoCard(icon: "building.2", label: "Floor", value: dept.floor, color: dept.color)
+                        DeptInfoCard(icon: "door.left.hand.open", label: "Room",  value: dept.room,  color: dept.color)
                     }
                     .padding(.horizontal, CFSpacing.md)
 
                     Spacer()
 
-                    // Buttons
-                    VStack(spacing: CFSpacing.md) {
-                        CFPrimaryButton("Get Directions") {
+                    VStack(spacing: CFSpacing.sm) {
+                        Button {
                             dismiss()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                showNavigation = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showNavigation = true }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "location.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                Text("Get Directions")
+                                    .font(CFFont.semibold(16))
                             }
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background(
+                                RoundedRectangle(cornerRadius: CFRadius.xl)
+                                    .fill(LinearGradient(colors: [dept.color, dept.color.opacity(0.7)], startPoint: .leading, endPoint: .trailing))
+                            )
+                            .shadow(color: dept.color.opacity(0.4), radius: 12, y: 5)
                         }
-                        CFPrimaryButton("Close", style: .outline) { dismiss() }
+
+                        Button { dismiss() } label: {
+                            Text("Close")
+                                .font(CFFont.medium(15))
+                                .foregroundColor(.cfTextSecondary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 48)
+                                .background(RoundedRectangle(cornerRadius: CFRadius.xl).fill(Color.white.opacity(0.06)))
+                                .overlay(RoundedRectangle(cornerRadius: CFRadius.xl).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                        }
                     }
                     .padding(.horizontal, CFSpacing.md)
                     .padding(.bottom, 48)
@@ -461,6 +580,37 @@ struct DepartmentDetailSheet: View {
     }
 }
 
+private struct DeptInfoCard: View {
+    let icon: String; let label: String; let value: String; let color: Color
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundColor(color)
+            Text(label).font(CFFont.regular(12)).foregroundColor(.cfTextSecondary)
+            Text(value).font(CFFont.semibold(14)).foregroundColor(.white)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CFSpacing.md)
+        .background(color.opacity(0.08))
+        .cornerRadius(CFRadius.lg)
+        .overlay(RoundedRectangle(cornerRadius: CFRadius.lg).stroke(color.opacity(0.20), lineWidth: 1))
+    }
+}
+
+// Keep old MapDeptPin for compatibility
+struct MapDeptPin: View {
+    let dept: Department; let onTap: (Department) -> Void
+    var body: some View {
+        Button { onTap(dept) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: dept.icon).font(.system(size: 12)).foregroundColor(.white)
+                    .frame(width: 28, height: 28).background(dept.color).cornerRadius(CFRadius.sm)
+                Image(systemName: "arrowtriangle.down.fill").font(.system(size: 6)).foregroundColor(dept.color).offset(y: -2)
+            }
+        }
+    }
+}
 // MARK: - Notifications View
 struct NotificationsView: View {
     @Environment(\.dismiss) var dismiss
@@ -657,6 +807,8 @@ struct NotificationRow: View {
 // MARK: ═══════════════════════════════════════════════════
 struct VisitProgressView: View {
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var authVM:        AuthViewModel
+    @EnvironmentObject var appointmentVM: AppointmentViewModel
 
     /// Pass `true` when this view is the root of a NavigationStack tab
     /// so the back button is hidden (there is nowhere to go back to).
@@ -680,6 +832,25 @@ struct VisitProgressView: View {
     private var currentStepIndex: Int {
         steps.firstIndex { $0.status == .inProgress } ?? completedCount
     }
+
+    // ── Patient info from registered data ─────────────────────
+    private var patientName: String {
+        // Walk-in queue: bookingForName; Appointment: currentUser
+        let name = appointmentVM.bookingForName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? authVM.currentUser.fullName : name
+    }
+    private var patientInitials: String {
+        patientName.split(separator: " ")
+            .compactMap { $0.first.map { String($0).uppercased() } }
+            .prefix(2).joined()
+    }
+    private var serviceName: String {
+        let s = appointmentVM.bookingServiceName.trimmingCharacters(in: .whitespaces)
+        if !s.isEmpty { return s }
+        if let doctor = appointmentVM.selectedDoctor { return doctor.specialty }
+        return "General OPD"
+    }
+    private var tokenNumber: String { SampleData.queueToken.tokenNumber }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -779,19 +950,19 @@ struct VisitProgressView: View {
                                             colors: [Color.cfAccent, Color.cfAccentLight],
                                             startPoint: .topLeading, endPoint: .bottomTrailing))
                                         .frame(width: 48, height: 48)
-                                    Text("JD")
+                                    Text(patientInitials.isEmpty ? "?" : patientInitials)
                                         .font(CFFont.bold(17))
                                         .foregroundColor(.white)
                                 }
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text("John Doe")
+                                    Text(patientName)
                                         .font(CFFont.semibold(15))
                                         .foregroundColor(.white)
                                     HStack(spacing: 6) {
                                         Image(systemName: "ticket.fill")
                                             .font(.system(size: 11))
                                             .foregroundColor(Color.cfAccentLight)
-                                        Text("Token A42  ·  Cardiology")
+                                        Text("Token \(tokenNumber)  ·  \(serviceName)")
                                             .font(CFFont.regular(12))
                                             .foregroundColor(Color(hex: "#7A95C2"))
                                     }
