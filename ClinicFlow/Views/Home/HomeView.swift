@@ -1,3 +1,4 @@
+
 //
 //  HomeView.swift
 //  ClinicFlow
@@ -37,7 +38,7 @@ struct HomeView: View {
         NavigationStack {
             ZStack {
                 // ── Background ──────────────────────────────────────
-                Color(hex: "#080F1E").ignoresSafeArea()
+                Color(hex: "#F4F7FF").ignoresSafeArea()
 
                 // Ambient glow orbs
                 GeometryReader { geo in
@@ -72,11 +73,11 @@ struct HomeView: View {
                                         .foregroundColor(.cfOrange)
                                     Text(greeting)
                                         .font(CFFont.medium(13))
-                                        .foregroundColor(.cfTextSecondary)
+                                        .foregroundColor(.black)
                                 }
                                 Text(authVM.currentUser.fullName)
                                     .font(.system(size: 28, weight: .bold, design: .rounded))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(Color(hex:"#0A1628"))
                             }
                             .opacity(animateHeader ? 1 : 0)
                             .offset(y: animateHeader ? 0 : 12)
@@ -126,10 +127,10 @@ struct HomeView: View {
                         .frame(height: 50)
                         .background(
                             RoundedRectangle(cornerRadius: CFRadius.xl)
-                                .fill(Color.white.opacity(0.05))
+                                .fill(Color.white)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: CFRadius.xl)
-                                        .stroke(Color.white.opacity(0.09), lineWidth: 1)
+                                        .stroke(Color.black.opacity(0.06), lineWidth: 1)
                                 )
                         )
                         .padding(.horizontal, CFSpacing.md)
@@ -220,7 +221,7 @@ struct HomeView: View {
                             HStack(spacing: CFSpacing.sm) {
                                 QuickActionTile(
                                     icon: "calendar.badge.plus",
-                                    title: "Appointments",
+                                    title: "Appointment",
                                     subtitle: "Book & manage",
                                     color: Color(hex: "#4B7BFF"),
                                     action: { showAppointments = true }
@@ -314,7 +315,7 @@ private struct HomeSectionHeader: View {
                 .cornerRadius(2)
             Text(title)
                 .font(CFFont.semibold(16))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
         }
         .padding(.horizontal, CFSpacing.md)
     }
@@ -344,10 +345,10 @@ struct QuickActionTile: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(CFFont.semibold(13))
-                        .foregroundColor(.white)
+                        .foregroundColor(.black)
                     Text(subtitle)
                         .font(CFFont.regular(11))
-                        .foregroundColor(.cfTextSecondary)
+                        .foregroundColor(.black)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -399,10 +400,10 @@ private struct HealthStatPill: View {
                 .foregroundColor(color)
             Text(value)
                 .font(CFFont.semibold(13))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
             Text(unit)
                 .font(CFFont.regular(11))
-                .foregroundColor(.cfTextSecondary)
+                .foregroundColor(.black)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -473,7 +474,7 @@ struct UpcomingAppointmentCard: View {
                 // Status pill
                 Text(appointment.status.rawValue)
                     .font(CFFont.semibold(11))
-                    .foregroundColor(Color(hex: "#4B7BFF"))
+                    .foregroundColor(.black)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color(hex: "#4B7BFF").opacity(0.15)))
                     .overlay(Capsule().stroke(Color(hex: "#4B7BFF").opacity(0.3), lineWidth: 1))
