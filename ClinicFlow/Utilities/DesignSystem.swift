@@ -80,16 +80,33 @@ struct CFRadius {
 
 // MARK: - Gradient
 extension LinearGradient {
+    
     static let cfPrimaryGradient = LinearGradient(
-        colors: [Color(hex: "#1A2B6D"), Color(hex: "#0A1628")],
-        startPoint: .top, endPoint: .bottom
+        colors: [
+            Color.white.opacity(0.9),
+            Color(hex: "#00468b"),
+            Color(hex: "#0A1628")
+        ],
+        startPoint: .top,
+        endPoint: .bottom
     )
+    
     static let cfAccentGradient = LinearGradient(
-        colors: [Color(hex: "#2D5BE3"), Color(hex: "#4B7BFF")],
-        startPoint: .leading, endPoint: .trailing
+        colors: [
+            Color(hex: "#2D5BE3"),
+            Color(hex: "#4B7BFF")
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
     )
+    
     static let cfCardGradient = LinearGradient(
-        colors: [Color(hex: "#1E3A6E"), Color(hex: "#0D1F3C")],
-        startPoint: .topLeading, endPoint: .bottomTrailing
+        colors: [
+            Color.white.opacity(0.85),
+            Color(hex: "#1E3A6E"),
+            Color(hex: "#0D1F3C")
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
     )
 }

@@ -1,10 +1,3 @@
-//
-//  ViewModels.swift
-//  ClinicFlow
-//
-//  Created by COBSCCOMP242P-057 on 2026-03-01.
-//
-
 import SwiftUI
 import Combine
 
@@ -12,10 +5,9 @@ import Combine
 class AppState: ObservableObject {
     @Published var selectedTab: Int = 0
     @Published var showNotifications = false
-    /// Controls the NavigationStack path inside the Appointments standalone list.
+    
     @Published var appointmentsNavigationPath = NavigationPath()
-    /// Controls the NavigationStack path inside the Services tab.
-    /// Append "appointments" to deep-link from confirmation screen.
+   
     @Published var servicesNavigationPath = NavigationPath()
 }
 
